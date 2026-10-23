@@ -59,6 +59,7 @@ export function fold(events) {
       (e.status === "needs" && (!["answer", "approval"].includes(e.data.kind) || typeof e.detail !== "string" || !e.detail.trim()))
     )) continue;
     let t = byTicket.get(e.ticket);
+    if (!t && e.stage === "request" && e.status === "ok") continue;
     if (!t) {
       t = { id: e.ticket, title: "", type: "feature", repo: "", url: "", pr: "", branch: "", stages: {}, events: [], requests: new Map(), stage: "classify", status: "start", detail: "", created: e.ts };
       byTicket.set(e.ticket, t);

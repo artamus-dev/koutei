@@ -95,3 +95,7 @@ test("request activity after completion does not extend workflow lead time", () 
     assert.equal(ticket.updated, events.at(-1).ts);
   }
 });
+
+test("an orphan resolution does not create a ticket", () => {
+  assert.deepEqual(fold([event(1, "request", "ok", { data: { id: "unknown" } })]), []);
+});
