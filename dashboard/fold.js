@@ -22,7 +22,7 @@ export const STAGE_GATES = {
   review: "crossreview.sh: OCR and CodeRabbit on the host, Codex verifies read-only. Pass required, at most 3 rounds.",
   evidence: "Screenshots or video per acceptance criterion with fake data. Skipped when nothing user-visible changed.",
   pr: "Draft PR with the pr skill template. Stays draft until required media is attached.",
-  ask: "Review request posted to Slack. Spikes stop here.",
+  ask: "Review request posted to Slack for features and bugs.",
   merge: "wait-pr.sh: all checks green, not draft, no conflict, current head approved. Then squash-merge and delete the branch.",
   staging: "wait-staging.sh: the Jenkins deploy check on the merge commit completes.",
   done: "Shipped to staging, spike findings delivered, or investigation report written.",
@@ -33,7 +33,7 @@ export const TYPES = ["feature", "bug", "spike", "investigate"];
 export const PATHS = {
   feature: STAGES,
   bug: STAGES,
-  spike: ["classify", "workspace", "implement", "pr", "ask", "done"],
+  spike: ["classify", "workspace", "implement", "done"],
   investigate: ["classify", "implement", "done"],
 };
 

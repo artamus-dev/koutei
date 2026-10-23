@@ -35,7 +35,7 @@ Pick one work type: a `feature:`, `bug:`, `spike:` or `investigate:` prefix from
 |---|---|---|---|---|---|---|
 | feature | `feat/<id>-<slug>` | yes | yes | yes | gated | yes |
 | bug | `fix/<id>-<slug>` | yes, regression test first | yes | yes | gated | yes |
-| spike | `spike/<id>-<slug>` | throwaway | no | draft, never merged | no | no |
+| spike | `spike/<id>-<slug>` | throwaway | no | no | no | no |
 | investigate | none | no edits | no | no | no | no |
 
 Restate the acceptance criteria as a checklist, and whether the change is user-visible (UI) or not. If missing acceptance criteria would change the work, ask one question; otherwise state your interpretation and continue.
@@ -55,9 +55,24 @@ Work inside the new worktree from here on. Read its AGENTS.md / CLAUDE.md / READ
 
 - **feature**: use the `tdd` skill at sensible seams when available. Run typecheck and focused tests while working, the full suite at the end.
 - **bug**: reproduce first. Write a test that fails for the reported reason, find the root cause (grep every caller of the function you change), fix it there, and keep that test. The failing-then-passing run is the PR evidence.
-- **spike**: time-box it (default 2 hours of work unless the ticket says otherwise). Build only enough to answer the ticket's question. Skip polish and coverage; no production-quality bar.
+- **spike**: time-box it (default 2 hours of work unless the ticket says otherwise). Build only enough to answer the ticket's question, then go directly to **Spike report** below. Keep the prototype local: no push, PR, or review request.
 
 Commit with conventional messages. Stage files by name.
+
+## Spike report
+
+After the prototype answers the question, write a JSON file containing six nonempty text fields: `question`, `answer`, `evidence`, `options` (with tradeoffs), `recommendation`, and `followups` (draft ticket titles and acceptance criteria ready to paste into `/ticket`). Include the commands/results and relevant code references in evidence; use fake data in captures. Embed any necessary evidence as text so the report stands alone.
+
+```sh
+node <skill>/scripts/report.mjs <id> < findings.json
+# Use --markdown before the redirect when the user asks for Markdown.
+```
+
+The command writes `~/.koutei/reports/<id>.html` (`KOUTEI_HOME` overrides the shared home), or `<id>.md` with `--markdown`. It prints JSON with the absolute `path` and dashboard-relative `link`. HTML includes its own styling, escapes findings as text, and needs no external scripts, stylesheets or images. Generate the report outside the throwaway worktree so cleanup preserves it.
+
+Open and inspect the report offline; verify all six sections and evidence. Deliver its absolute path to the user, then record `done ok "Spike report delivered" link=<link>` with the returned link. This checkpoint marks Jira Done through the configured tracker sync; check and report sync errors instead of claiming Jira succeeded. The dashboard's Done stage and event log show the report link.
+
+Stop prototype services. From the original checkout, verify the exact worktree path and spike branch with `git worktree list`; remove only this spike's worktree and local branch. If throwaway changes are dirty, confirm they contain only the prototype and the report is safely outside before `git worktree remove --force <absolute-spike-worktree>` and `git branch -D <spike-branch>`. Never remove an unrelated checkout or branch. If the host owns the worktree, use its supported cleanup or report cleanup pending. Finish with the report path, answer, and any failed tracker or cleanup step. Skip steps 3–8.
 
 ## 3. Cross-review (feature, bug)
 
@@ -98,8 +113,6 @@ gh pr create --draft --base <base> --title "<conventional title>" --body-file <f
 ```
 
 `gh` cannot upload images. When media is required, keep the PR draft and give the user the exact evidence paths to drag into the PR. Run `gh pr ready` once they confirm it is attached, or immediately when media is not required.
-
-**spike**: title `spike(<id>): <question>`; the body holds the answer, options with tradeoffs, a recommendation, and the follow-up tickets. Leave it draft, ask for review (step 6), then stop. It is never merged.
 
 ## 6. Ask for review
 

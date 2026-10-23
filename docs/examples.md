@@ -117,11 +117,17 @@ What happens:
 
 1. **Branch**: `spike/ARCH-31-sse-balances` in its own worktree.
 2. **Throwaway prototype**: a minimal SSE endpoint and client subscription, enough to measure reconnect behavior and how many connections one instance holds. No polish, no coverage target, no cross-review.
-3. **Draft PR** titled `spike(ARCH-31): SSE for live balances`. It is never merged. The body answers the question:
+3. **Report** at `~/.koutei/reports/ARCH-31.html`, generated with `report.mjs ARCH-31 < findings.json`. The JSON has six text fields (`question`, `answer`, `evidence`, `options`, `recommendation`, `followups`). The standalone HTML opens offline; ask for Markdown to get `ARCH-31.md` with the same findings. The report includes:
 
    ```markdown
+   ## Question
+   Can SSE replace balance polling?
+
    ## Answer
    Feasible. Main risk is the load balancer's 60s idle timeout.
+
+   ## Evidence
+   Local prototype held 100 fake connections and reconnected after interruption.
 
    ## Options
    | Option | Effort | Tradeoff |
@@ -138,7 +144,7 @@ What happens:
    - Raise LB idle timeout to 120s (acceptance criteria: ...)
    ```
 
-4. **Slack**: "Spike findings ready: ARCH-31 <PR url>". Then it stops: no merge, no staging. Close the PR or keep it for reference; paste a follow-up ticket back into `/ticket` to build it for real.
+4. **Deliver**: open the report offline, check all six sections, and give the user its absolute path. Record `event.sh ARCH-31 done ok "Spike report delivered" link=/reports/ARCH-31.html`; the dashboard receipt links the report and tracker sync marks Done. Stop prototype services, return to the original checkout, and remove the verified throwaway worktree and local branch. Nothing is pushed; no PR, review request, merge, or staging step runs. Report any tracker or cleanup failure. Paste a follow-up ticket back into `/ticket` to build it for real.
 
 ## Investigation
 

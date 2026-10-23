@@ -27,7 +27,7 @@ It also works the other side of review: **review duty** watches for PRs you are 
 flowchart TD
     T[Paste ticket] --> C{Classify}
     C -->|investigate| I[Read-only report:<br/>answer, evidence, follow-up tickets]
-    C -->|spike| S[Throwaway branch] --> SP[Draft PR with findings] --> SL1[Slack: review findings]
+    C -->|spike| S[Local throwaway worktree] --> SP[Offline HTML or Markdown report] --> SD[Done and clean up]
     C -->|feature / bug| W[git worktree on new branch]
     W --> IM[Implement<br/>bug: failing test first]
     IM --> R[crossreview.sh<br/>OCR + CodeRabbit on host<br/>Codex reviews read-only]
@@ -125,6 +125,8 @@ Acceptance criteria:
 ```
 
 Or give just the Jira key or URL: `/ticket PAY-412`. The skill fetches the issue through `jira.mjs` (see [Jira tickets](#jira-tickets)). Force a work type with a prefix: `/ticket bug: ...`, `/ticket spike: ...`, `/ticket investigate: ...`. Without one, the skill infers it from the issue type, labels and wording.
+
+Spikes deliver a standalone HTML report at `~/.koutei/reports/<ticket>.html` (or `.md` when requested), then mark Done and remove the local prototype worktree and branch. They never push or request a PR review. The report covers the question, answer, evidence, options and tradeoffs, recommendation, and follow-up tickets. Its link appears in the dashboard's Done stage and event log. `KOUTEI_HOME` moves both events and reports.
 
 The agent then runs the stages above and stops for you at these points:
 
@@ -295,7 +297,7 @@ skills/ticket/scripts/event.sh PAY-412 request ok "Approval handled" 'data={"id"
 
 Request events do not move the workflow or close its current stage. Pending requests appear in Needs you with their action text; each ticket is counted once even with multiple requests or an existing workflow `needs` reason. Resolving one ID leaves other reasons intact. Repeating a pending ID updates its action; use a new ID for each new request. Malformed request events are ignored. The dashboard remains read-only: the agent handles the answer or approval in its host and emits the resolution event. No answers, approval decisions, or secrets need to be stored in the event log.
 
-The server binds to `127.0.0.1` only and serves a fixed list of files. Ticket text is rendered as text, never as HTML. To run it in Docker, set `HOST=0.0.0.0`, publish the port to localhost only (`-p 127.0.0.1:4477:4477`), and mount the events folder.
+The server binds to `127.0.0.1` only and serves a fixed list of app files plus `/reports/<ticket>.html` or `.md` from the shared home's reports folder. Report HTML is sandboxed; Markdown is served as plain text. Ticket text is rendered as text. To run it in Docker, set `HOST=0.0.0.0`, publish the port to localhost only (`-p 127.0.0.1:4477:4477`), and mount the shared home to preserve events and reports.
 
 ## Tests
 
@@ -356,6 +358,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `wait-staging.sh <sha> [--timeout MIN]` | 0 deployed, 1 failed, 2 timeout or no matching check | The deploy check's details URL (your Jenkins build) |
 | `event.sh <ticket> <stage> <status> [detail] [key=value ...]` | 0 (never fails the caller) | Appends one dashboard event |
 | `jira.mjs <KEY>` or `jira.mjs --normalize < raw.json` | 0 ok, 1 unknown issue or bad config | Normalized ticket JSON |
+| `report.mjs <ticket> [--markdown] < findings.json` | 0 written, 1 invalid input or write failed | Absolute report path and dashboard-relative link as JSON; six text fields described in the ticket skill |
 | `notify.sh "<msg>"` | 0 | Posts through `chat.mjs`, else a macOS notification, and echoes the message |
 | `chat.mjs notify|reply|provider` | 0 posted, 3 no provider, 1 error | Posts to Slack or Teams; `reply` threads under the Slack message that links the PR |
 | `review-duty.mjs [--pr <url>] [--dry-run]` | 0 ok, 1 a PR failed this pass | One review-duty pass; logs to stderr, state in `~/.koutei/review-duty/` |

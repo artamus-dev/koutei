@@ -12,7 +12,8 @@ dir=${KOUTEI_HOME:-$HOME/.koutei}/events
 mkdir -p "$dir" || exit 0
 
 here=$(cd "$(dirname "$0")" && pwd)
-node - "$dir" "$here/jira.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
+# Git Bash must preserve dashboard-relative links when launching Windows Node.
+MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:-};link=" node - "$dir" "$here/jira.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
 const fs = require("fs"), path = require("path");
 const { pathToFileURL } = require("url");
 const [dir, jira, ticket, stage, status, ...rest] = process.argv.slice(2);
