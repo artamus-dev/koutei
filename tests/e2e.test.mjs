@@ -338,6 +338,20 @@ T("event.sh records key=value fields, attached data and sanitized ticket file na
 });
 
 // 1. Jira source
+T("event.sh carries harness session metadata through the dashboard API", async (t) => {
+  const ctx = mkCtx(t);
+  Object.assign(ctx.env, { CODEX_SESSION_ID: "session-from-harness", TICKET_AGENT_MODEL: "example-model", TICKET_AGENT_HARNESS: "Codex" });
+  record(ctx, "DEMO-SESSION", "classify", "start");
+  const srv = await startServer(ctx);
+  try {
+    const body = JSON.parse((await get(srv.port, "/api/events")).body);
+    const [ticket] = fold(body.events);
+    assert.equal(ticket.sessionId, "session-from-harness");
+    assert.equal(ticket.model, "example-model");
+    assert.equal(ticket.harness, "Codex");
+  } finally { await srv.stop(); }
+});
+
 T("jira mock provider normalizes tickets for every work type", () => {
   const feat = JSON.parse(jira(["PAY-412"]).stdout);
   assert.equal(feat.id, "PAY-412");
@@ -857,6 +871,9 @@ test("dashboard renders and sidebar backdrop preserves dismissal and focus", { s
     assert.match(sidebar.stdout, /PASS: dark backdrop/);
     const consoleOut = pw("console", "error").stdout;
     assert.match(consoleOut, /Errors: 0/, consoleOut);
+    const sessionDetails = pw("run-code", "--filename", fwd(path.join(ROOT, "tests", "session-ui.js")));
+    assert.equal(sessionDetails.status, 0, sessionDetails.stdout + sessionDetails.stderr);
+    assert.match(sessionDetails.stdout, /legacy records passed/);
   } finally {
     pw("close");
     await srv.stop();
