@@ -286,9 +286,12 @@ tbody tr.selected { background: rgb(28 30 32 / .09); }
 .dim { color: color-mix(in oklch, var(--ink) 72%, var(--paper)); }
 
 /* Receipt */
+.receipt-backdrop {
+  position: fixed; inset: 0; z-index: 31; background: rgb(0 0 0 / .45);
+}
 .receipt {
   --muted: color-mix(in oklch, var(--ink) 72%, var(--paper));
-  position: fixed; z-index: 20; top: var(--topbar-h); right: 0; bottom: 0; width: 440px; max-width: 100%;
+  position: fixed; z-index: 32; top: var(--topbar-h); right: 0; bottom: 0; width: 440px; max-width: 100%;
   overflow-y: auto; overscroll-behavior: contain;
   background: var(--paper); color: var(--ink); box-shadow: -6px 0 24px rgb(0 0 0 / .18);
   transform: translateX(100%); visibility: hidden;
@@ -466,6 +469,7 @@ tbody tr.selected { background: rgb(28 30 32 / .09); }
   </div>
 </main>
 
+<div class="receipt-backdrop" id="receipt-backdrop" aria-hidden="true" hidden></div>
 <aside class="receipt" id="receipt" aria-label="Ticket receipt" inert>
   <div class="r-body" id="receipt-body"></div>
 </aside>

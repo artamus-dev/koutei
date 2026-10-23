@@ -600,6 +600,7 @@ function receiptEl(t) {
 
 function renderReceipt() {
   const el = $("#receipt");
+  $("#receipt-backdrop").hidden = !state.selected;
   const t = state.byId.get(state.selected);
   if (!state.selected) {
     el.classList.remove("open");
@@ -709,6 +710,7 @@ function setHot(stage) {
 }
 
 function wire() {
+  $("#receipt-backdrop").addEventListener("click", closeReceipt);
   $("#q").addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
   $("#f-type").addEventListener("change", (e) => { state.type = e.target.value; render(); });
   $("#f-repo").addEventListener("change", (e) => { state.repo = e.target.value; render(); });
