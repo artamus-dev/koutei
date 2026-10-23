@@ -169,15 +169,13 @@ async function load() {
 function ingest(events) {
   const next = fold(events);
   const prev = state.byId;
-  const moved = new Map();
   const changed = new Set();
   const added = new Set();
   if (state.loaded) {
     for (const t of next) {
       const p = prev.get(t.id);
       if (!p) added.add(t.id);
-      else if (p.stage !== t.stage) { moved.set(t.id, t); changed.add(t.id); }
-      else if (p.status !== t.status || p.updated !== t.updated) changed.add(t.id);
+      else if (p.stage !== t.stage || p.status !== t.status || p.updated !== t.updated) changed.add(t.id);
     }
   }
   const rects = state.view === "rail" ? captureRects() : null;
@@ -188,7 +186,20 @@ function ingest(events) {
   render();
   if (rects) flip(rects);
   if (!reducedMotion()) animateSlips(changed, added);
-  if (moved.size) $("#announcer").textContent = [...moved.values()].map((t) => `${t.id} moved to ${stationOf(t)}`).join(". ");
+  const updates = next.filter((t) => changed.has(t.id) || added.has(t.id));
+  if (updates.length) {
+    $("#updates").hidden = false;
+    const list = $("#updates-list");
+    list.prepend(...updates.map((t) => h("li", {},
+      h("button", { type: "button", dataset: { ticket: t.id, scope: "updates" } },
+        h("span", { class: "slip-id" }, t.id),
+        h("span", { class: "update-title" }, t.title || "Untitled ticket"),
+        h("span", { class: "update-reason" }, `${stationOf(t)} · ${statusWord(t)}${t.needsDetail || t.detail ? `: ${t.needsDetail || t.detail}` : ""}`),
+        h("time", { datetime: t.updated, class: "mono" }, fmtClock(t.updated)),
+        h("span", { class: "update-open" }, "Open card")))));
+    while (list.children.length > 100) list.lastElementChild.remove();
+    $("#announcer").textContent = updates.map(ariaName).join(". ");
+  }
 }
 
 /* Signature motion */
