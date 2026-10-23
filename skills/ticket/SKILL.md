@@ -40,6 +40,30 @@ Pick one work type: a `feature:`, `bug:`, `spike:` or `investigate:` prefix from
 
 Restate the acceptance criteria as a checklist, and whether the change is user-visible (UI) or not. If missing acceptance criteria would change the work, ask one question; otherwise state your interpretation and continue.
 
+### Choose stages once per ticket
+
+After classification, before workspace setup, run:
+
+```sh
+node <skill>/scripts/stages.mjs <id> <type>
+```
+
+If `selected` is true, reuse the saved `skipped` list without asking again. Otherwise ask one stage question: **Run all stages (default), or pick stages to skip?** Put **All stages** first and selected by default; offer the returned `options` as a multi-select skip list. Features and bugs offer cross-review, evidence, review request, merge and staging; spikes offer only review request; investigations offer only All stages. Where multi-select is unavailable, ask the same question once and accept a comma-separated list of the offered labels. Wait for the answer; silence does not select the default.
+
+Save the answer before starting work, using stage IDs from `options`:
+
+```sh
+node <skill>/scripts/stages.mjs <id> <type> --all
+# Or, for example:
+node <skill>/scripts/stages.mjs <id> <type> --skip review merge
+```
+
+The helper persists the first choice in the existing event log and records `skip` events saying the user skipped each selected stage. Skipping merge includes staging. On resume it restores any missing skip events, including after an interrupted save. Existing tickets without saved choices get this question once on their next resume. Keep the same `KOUTEI_HOME` across runs.
+
+Follow the returned `run` list throughout the workflow, including retry paths. All stages preserves the flow below. Bypass each user-skipped step, keeping its `skip` event intact. A skipped cross-review also bypasses reruns after fixes. A skipped evidence step means `Media: skipped by user`; the PR may become ready without attachments. A skipped review request sends no chat message; a skipped staging step sends no staging notice.
+
+**Merge exception:** when merge is skipped, still run step 7's readiness checks with **no `--merge`**, preserving all approval and CI gates. The waiter writes merge events: rerun `stages.mjs <id> <type>` after it exits to restore the user skip on the dashboard. On exit 0, stop at the ready PR, leave the branch/worktree available, record `done ok`, and report merge and staging as skipped. Failures and timeouts retain the normal retry/report behavior; never enter step 8. If staging alone is skipped, merge normally, rerun the helper to restore staging's skip after the waiter writes its staging handoff, then finish without staging verification.
+
 ## 1. Workspace
 
 Run from the target repo. If a worktree, branch or open PR for this ticket id already exists (`git worktree list`, `gh pr list --head <branch>`), resume it from the first unfinished step instead of starting over. Resolve the base: the user's choice, else `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`. Investigations stay in the current checkout, read-only, and skip to step 9.
@@ -89,7 +113,7 @@ Push the branch. Write the body with the first that exists: the `pr` skill (Summ
 
 ```
 Ticket: <id + link>
-Media: required | not required
+Media: required | not required | skipped by user
 Cross-review: <verdict, rounds, findings fixed>
 ```
 
@@ -97,7 +121,7 @@ Cross-review: <verdict, rounds, findings fixed>
 gh pr create --draft --base <base> --title "<conventional title>" --body-file <file>
 ```
 
-`gh` cannot upload images. When media is required, keep the PR draft and give the user the exact evidence paths to drag into the PR. Run `gh pr ready` once they confirm it is attached, or immediately when media is not required.
+`gh` cannot upload images. When media is required, keep the PR draft and give the user the exact evidence paths to drag into the PR. Run `gh pr ready` once they confirm it is attached, or immediately when media is not required or was skipped by the user.
 
 **spike**: title `spike(<id>): <question>`; the body holds the answer, options with tradeoffs, a recommendation, and the follow-up tickets. Leave it draft, ask for review (step 6), then stop. It is never merged.
 
@@ -156,4 +180,4 @@ Post the summary to Slack only when the user asks.
 
 ## Final report
 
-One short block: work type, PR URL, cross-review verdict, media status, merge SHA, staging URL, and every skipped or failed gate.
+One short block: work type, PR URL, cross-review verdict, media status, merge SHA, staging URL, and every skipped or failed gate. Read the saved `skipped` list with `stages.mjs` and name every user-skipped stage, including staging when merge was skipped; distinguish user skips from inapplicable stages and failures.
