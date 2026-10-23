@@ -20,7 +20,14 @@ Export `TICKET_AGENT_MODEL` and `TICKET_AGENT_HARNESS` from the active runtime's
 - On the first event, pass `title= type= repo= url=`. On the PR step, pass `pr=<url>`.
 - Record `start` when a step begins, `ok` or `skip` when it ends, and `needs` whenever you stop for the user. Close with `done ok`.
 
-## 0. Fetch, classify and restate
+## 0. Preflight, then fetch and classify
+
+Before fetching or classifying the ticket, run `node <kit>/scripts/doctor.mjs`
+from the target repo (`<kit>` is this skill's repository root). It only checks
+dependencies. CodeRabbit is optional while skipped; set `SKIP_CODERABBIT=0`
+when enabling its review. If doctor exits non-zero, stop and show its output
+and fixes to the user. Resume with doctor after setup is repaired; continue
+only when it exits 0.
 
 Get the ticket:
 
