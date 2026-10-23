@@ -68,7 +68,7 @@ async function reachable(transport) {
   return false;
 }
 
-const rabbitRequired = env.SKIP_CODERABBIT === "0";
+const rabbitRequired = env.SKIP_CODERABBIT !== "1";
 for (const cmd of ["git", "gh", "node", "jq", "ocr", "codex", "coderabbit"]) {
   const result = command(cmd, ["--version"]);
   report(`CLI ${cmd}`, result.status === 0 ? "ok" : "missing", `Install ${cmd}; see ${setup} and README.md#setup-macos`, cmd !== "coderabbit" || rabbitRequired);

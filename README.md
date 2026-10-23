@@ -113,8 +113,9 @@ Check your setup from a terminal with `node scripts/doctor.mjs` or `npm run doct
 Doctor reports each CLI, login, skill installation, Atlassian MCP connection for
 Claude Code and Codex, and Slack connector or webhook, with fixes for failures.
 `/ticket` runs it before fetching or classifying work and stops on any required
-failure. CodeRabbit and its login are optional while review is skipped; use
-`SKIP_CODERABBIT=0 npm run doctor` when enabling it.
+failure. CodeRabbit and its login are required by default, matching standalone
+`crossreview.sh`. Use `SKIP_CODERABBIT=1 npm run doctor` when skipping its review;
+`/ticket` passes this flag while its CodeRabbit review is skipped.
 Slack is optional because standalone commands cannot inspect agent-owned app
 connectors. An undetected Slack connection prints a fix; verify it in your agent
 or configure `SLACK_WEBHOOK_URL` before requesting review.

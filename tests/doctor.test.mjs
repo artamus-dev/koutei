@@ -41,7 +41,7 @@ else if (cmd === 'server') {
   return { home, bin, run(extra = {}) {
     return spawnSync(process.execPath, [path.join(root, "scripts", "doctor.mjs")], {
       cwd: home, encoding: "utf8", timeout: 15000,
-      env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, ".codex"), CLAUDE_CONFIG_DIR: path.join(home, ".claude"), PATH: bin, SLACK_WEBHOOK_URL: "https://hooks.slack.test/fake", ...extra },
+      env: { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, ".codex"), CLAUDE_CONFIG_DIR: path.join(home, ".claude"), PATH: bin, SLACK_WEBHOOK_URL: "https://hooks.slack.test/fake", SKIP_CODERABBIT: "1", ...extra },
     });
   }};
 }
@@ -92,6 +92,7 @@ test("optional CodeRabbit authentication does not fail doctor unless enabled", t
   assert.equal(optional.status, 0, optional.stdout + optional.stderr);
   assert.match(optional.stdout, /not authenticated \[optional\] Authentication coderabbit/);
   assert.equal(f.run({ FAIL_AUTH: "coderabbit", SKIP_CODERABBIT: "0" }).status, 1);
+  assert.equal(f.run({ FAIL_AUTH: "coderabbit", SKIP_CODERABBIT: undefined }).status, 1);
 });
 
 test("a configured but unreachable MCP is a required failure", t => {

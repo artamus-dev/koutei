@@ -22,9 +22,9 @@ Export `TICKET_AGENT_MODEL` and `TICKET_AGENT_HARNESS` from the active runtime's
 
 ## 0. Preflight, then fetch and classify
 
-Before fetching or classifying the ticket, run `node <kit>/scripts/doctor.mjs`
+Before fetching or classifying the ticket, run `SKIP_CODERABBIT=1 node <kit>/scripts/doctor.mjs`
 from the target repo (`<kit>` is this skill's repository root). It only checks
-dependencies. CodeRabbit is optional while skipped; set `SKIP_CODERABBIT=0`
+dependencies. CodeRabbit is optional while skipped; use `SKIP_CODERABBIT=0`
 when enabling its review. If doctor exits non-zero, stop and show its output
 and fixes to the user. Resume with doctor after setup is repaired; continue
 only when it exits 0.
