@@ -1,0 +1,10 @@
+{
+  "threadId": "01a16a27-7878-7f63-ab73-5b43a125086d",
+  "eventsBeforeQueue": [
+    "SessionStart",
+    "UserPromptSubmit"
+  ],
+  "status": 0,
+  "stdout": "Queued message 01a16a27-9864-7d80-948d-4bd97a2efb8b for thread 01a16a27-7878-7f63-ab73-5b43a125086d.\n",
+  "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir \"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\Temp\\\\\" (codex_home: AbsolutePathBuf(\"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\Temp\\\\ko15-clean-WOsnNO\\\\codex\"))\n"
+}

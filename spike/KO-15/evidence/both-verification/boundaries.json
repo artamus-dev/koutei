@@ -1,0 +1,90 @@
+{
+  "observations": [
+    {
+      "check": "decision allow",
+      "actual": "allow"
+    },
+    {
+      "check": "decision deny",
+      "actual": "deny"
+    },
+    {
+      "check": "decision invalid",
+      "actual": "ask"
+    },
+    {
+      "check": "decision missing",
+      "actual": "ask"
+    },
+    {
+      "check": "session/cwd binding",
+      "actual": "same decision accepted for another session outside a ticket worktree",
+      "acceptance": "missing"
+    },
+    {
+      "check": "reply reason/label/consume",
+      "actual": "block reason labels untrusted text; second invocation has no reply",
+      "acceptance": "proof passed"
+    },
+    {
+      "check": "reply bound/session/cwd",
+      "actual": "accepted 100001-character reply for another session outside ticket cwd; reason length 100040",
+      "acceptance": "missing"
+    },
+    {
+      "check": "Host/Origin rejection",
+      "headers": {
+        "Host": "untrusted.invalid"
+      },
+      "actual": {
+        "status": 200
+      },
+      "acceptance": "missing"
+    },
+    {
+      "check": "Host/Origin rejection",
+      "headers": {
+        "Origin": "https://untrusted.invalid"
+      },
+      "actual": {
+        "status": 200
+      },
+      "acceptance": "missing"
+    },
+    {
+      "check": "Host/Origin rejection",
+      "headers": {
+        "Host": "untrusted.invalid",
+        "Origin": "https://untrusted.invalid"
+      },
+      "actual": {
+        "status": 200
+      },
+      "acceptance": "missing"
+    },
+    {
+      "check": "/api/approve",
+      "actual": {
+        "status": 405,
+        "allow": "GET, HEAD"
+      },
+      "acceptance": "endpoint absent; all writes rejected"
+    },
+    {
+      "check": "/api/deny",
+      "actual": {
+        "status": 405,
+        "allow": "GET, HEAD"
+      },
+      "acceptance": "endpoint absent; all writes rejected"
+    },
+    {
+      "check": "/api/reply",
+      "actual": {
+        "status": 405,
+        "allow": "GET, HEAD"
+      },
+      "acceptance": "endpoint absent; all writes rejected"
+    }
+  ]
+}

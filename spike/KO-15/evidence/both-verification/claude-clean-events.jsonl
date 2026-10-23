@@ -1,0 +1,2 @@
+{"t":"2026-10-23T19:16:35.755Z","hook_event_name":"SessionStart","session_id":"9929f7db-ca0e-4692-aac7-6e9b88ffbd8d","cwd":"<scratch>","keys":["session_id","transcript_path","cwd","hook_event_name","source"]}
+{"t":"2026-10-23T19:16:36.223Z","hook_event_name":"UserPromptSubmit","session_id":"9929f7db-ca0e-4692-aac7-6e9b88ffbd8d","cwd":"<scratch>","keys":["session_id","transcript_path","cwd","prompt_id","permission_mode","hook_event_name","prompt"]}

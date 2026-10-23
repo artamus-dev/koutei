@@ -1,0 +1,28 @@
+{
+  "exitCode": 0,
+  "queued": {
+    "threadId": "01a16a35-0d7e-7be2-80d1-febb12c520e2",
+    "sentAt": "2026-10-23T19:20:28.087Z",
+    "beforeFirstStop": true,
+    "childRunning": true,
+    "exitCode": 0,
+    "stdout": "Queued message 01a16a35-1d38-7f82-b889-cbaa5a475d54 for thread 01a16a35-0d7e-7be2-80d1-febb12c520e2.\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir \"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\Temp\\\\\" (codex_home: AbsolutePathBuf(\"C:\\\\Users\\\\<user>\\\\AppData\\\\Local\\\\Temp\\\\ko15-exec-queue-15uDtB\\\\codex\"))\n"
+  },
+  "delivered": false,
+  "lastAgentMessage": "The key requirements are an ordered search space, correct boundary updates, and a clear rule for what counts as success.",
+  "events": [
+    {
+      "t": "2026-10-23T19:20:27.809Z",
+      "hook_event_name": "SessionStart"
+    },
+    {
+      "t": "2026-10-23T19:20:28.035Z",
+      "hook_event_name": "UserPromptSubmit"
+    },
+    {
+      "t": "2026-10-23T19:20:42.447Z",
+      "hook_event_name": "Stop"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "cli": "0.164.0",
+  "model": "gpt-6-luna",
+  "results": [
+    {
+      "mode": "allow",
+      "exitCode": 0,
+      "events": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "Stop"
+      ],
+      "postShell": 0,
+      "passed": false
+    },
+    {
+      "mode": "deny",
+      "exitCode": 0,
+      "events": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "Stop"
+      ],
+      "postShell": 0,
+      "passed": true
+    },
+    {
+      "mode": "ask",
+      "exitCode": 0,
+      "events": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "Stop"
+      ],
+      "postShell": 0,
+      "passed": false
+    },
+    {
+      "mode": "reply",
+      "exitCode": 0,
+      "events": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop",
+        "Stop"
+      ],
+      "postShell": 0,
+      "passed": true
+    }
+  ]
+}

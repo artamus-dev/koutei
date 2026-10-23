@@ -1,0 +1,56 @@
+KO15_REPLY_RECEIVED
+
+Reading additional input from stdin...
+OpenAI Codex v0.164.0
+--------
+workdir: <scratch>
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: low
+reasoning summaries: none
+session id: 01a16a23-c0f6-7732-bfdf-54202f205987
+--------
+user
+Reply with exactly hi. Do not use tools.
+warning: `--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation.
+warning: `--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation.
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart Failed
+hook: SessionStart Completed
+hook: SessionStart Completed
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit
+hook: UserPromptSubmit Failed
+hook: UserPromptSubmit Completed
+codex
+hi
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop Failed
+hook: Stop Failed
+hook: Stop Completed
+hook: Stop Blocked
+hook: Stop Failed
+codex
+KO15_REPLY_RECEIVED
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop Failed
+hook: Stop Failed
+hook: Stop Completed
+hook: Stop Completed
+hook: Stop Failed
+tokens used
+22,486

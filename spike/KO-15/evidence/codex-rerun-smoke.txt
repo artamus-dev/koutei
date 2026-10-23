@@ -1,0 +1,29 @@
+Reading additional input from stdin...
+OpenAI Codex v0.164.0
+--------
+workdir: <worktree>
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: low
+reasoning summaries: none
+session id: 01a16a20-af33-7733-8895-876d0554929d
+--------
+user
+Reply with the word hi.
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart Completed
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit
+hook: UserPromptSubmit Completed
+hook: UserPromptSubmit Completed
+codex
+hi
+hook: Stop
+hook: Stop Completed
+tokens used
+21,520
+hi
