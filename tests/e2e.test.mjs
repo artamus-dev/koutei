@@ -236,6 +236,19 @@ T("Jira checkpoints resolve supported transitions and repeated events do not tra
   await Promise.all([event("implement", "start"), event("implement", "start")]);
   assert.equal(status, "In Progress", "failed sync can be retried");
   assert.equal(applied.length, before + 1, "concurrent repeated events transition once");
+  const lock = path.join(ctx.home, "events/KO-1.jsonl.jira-lock");
+  fs.mkdirSync(lock);
+  const logged = readEvents(ctx, "KO-1").length;
+  const pending = [event("classify", "wait"), event("implement", "start")];
+  let whileLocked;
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    whileLocked = readEvents(ctx, "KO-1").length;
+  } finally { fs.rmdirSync(lock); }
+  await Promise.all(pending);
+  assert.equal(whileLocked, logged, "recording and Jira sync share the same lock");
+  const latest = readEvents(ctx, "KO-1").at(-1);
+  assert.equal(status, latest.stage === "classify" ? "To Do" : "In Progress");
   delete ctx.env.JIRA_BASE_URL;
   assert.match((await event("ask", "ok")).stderr, /Missing env: JIRA_BASE_URL/);
 });
