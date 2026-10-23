@@ -7,24 +7,24 @@ kit=$(cd -P "$(dirname "$0")" && pwd -P)
 chmod +x "$kit"/skills/*/scripts/*.sh
 
 seen=
-for dir in "$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.codex/skills"; do
-  [ -d "$dir" ] || continue
+for dir in "$HOME/.agents/skills" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" "${CODEX_HOME:-$HOME/.codex}/skills"; do
+  mkdir -p "$dir"
   real=$(cd -P "$dir" && pwd -P)
   case " $seen " in *" $real "*) continue ;; esac
   seen="$seen $real"
   for skill in "$kit"/skills/*/; do
     name=$(basename "$skill")
-    if [ -e "$real/$name" ] && [ ! -L "$real/$name" ]; then
-      echo "skip $real/$name: exists and is not a symlink" >&2
+    if [ -e "$real/$name" ] || [ -L "$real/$name" ]; then
+      echo "skip $real/$name: existing skill or link preserved" >&2
       continue
     fi
-    ln -sfn "${skill%/}" "$real/$name"
+    ln -s "${skill%/}" "$real/$name"
     echo "linked $real/$name"
   done
 done
 
 [ -n "$seen" ] || echo "No skills directory found; create ~/.claude/skills or ~/.codex/skills and re-run." >&2
-for cmd in git gh node ocr coderabbit codex; do
+for cmd in git gh node jq ocr coderabbit codex claude; do
   command -v "$cmd" > /dev/null || echo "missing: $cmd" >&2
 done
 
@@ -39,3 +39,10 @@ excludes=$(git config --global --get core.excludesFile || true)
 case "$excludes" in "~/"*) excludes=$HOME/${excludes#"~/"} ;; "") excludes=${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore ;; esac
 mkdir -p "$(dirname "$excludes")"
 grep -qxF '.koutei/' "$excludes" 2> /dev/null || echo '.koutei/' >> "$excludes"
+
+if command -v node > /dev/null; then
+  node "$kit/scripts/setup.mjs"
+else
+  echo 'skip agent setup: Node.js missing. Run brew install git gh node jq, then rerun bash install.sh.' >&2
+  exit 1
+fi

@@ -23,7 +23,7 @@ function fixture(t) {
 const [cmd, ...args] = process.argv.slice(2);
 if (process.env.FAIL_AUTH === cmd && args.includes('status')) process.exit(1);
 if (cmd === 'claude') console.log(process.env.MISSING_MCP ? '' : 'atlassian: fake - ✓ Connected');
-else if (cmd === 'codex' && args[0] === 'mcp') console.log(JSON.stringify(process.env.MISSING_MCP ? [] : [{name:'atlassian',enabled:true,transport:{type:'stdio',command:process.execPath,args:[__filename,'server']}}]));
+else if (cmd === 'codex' && args[0] === 'mcp') console.log(JSON.stringify(process.env.MISSING_MCP ? [] : [{name:'atlassian',enabled:true,auth_status:process.env.OAUTH ? 'o_auth' : 'unsupported',transport:{type:'stdio',command:process.execPath,args:[__filename,'server']}}]));
 else if (cmd === 'server') {
   if (process.env.BROKEN_MCP) process.exit(1);
   process.stdin.setEncoding('utf8');
@@ -79,15 +79,15 @@ test("doctor fails for a missing skill in either agent", t => {
   assert.match(result.stdout, /ok \[required\] Codex skill tdd/);
 });
 
-test("missing impeccable is optional so UI implementation can continue", t => {
+test("missing impeccable is required for complete setup", t => {
   const f = fixture(t);
   for (const agent of [".claude", ".codex"]) {
     fs.unlinkSync(path.join(f.home, agent, "skills", "impeccable", "SKILL.md"));
   }
   const result = f.run();
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /missing \[optional\] Claude Code skill impeccable.*install.sh/);
-  assert.match(result.stdout, /missing \[optional\] Codex skill impeccable.*install.sh/);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /missing \[required\] Claude Code skill impeccable.*install.sh/);
+  assert.match(result.stdout, /missing \[required\] Codex skill impeccable.*install.sh/);
 });
 
 test("doctor fails for missing MCP servers without using the network", t => {
@@ -110,6 +110,12 @@ test("a configured but unreachable MCP is a required failure", t => {
   const result = fixture(t).run({ BROKEN_MCP: "1" });
   assert.equal(result.status, 1);
   assert.match(result.stdout, /missing \[required\] Codex Atlassian MCP.*credentials/);
+});
+
+test("doctor recognizes Codex-managed OAuth without probing private credentials", t => {
+  const result = fixture(t).run({ OAUTH: "1", BROKEN_MCP: "1" });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /ok \[required\] Codex Atlassian MCP/);
 });
 
 test("an undetected Slack connector is optional because app connectors are host-owned", t => {

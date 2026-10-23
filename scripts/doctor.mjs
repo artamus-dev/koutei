@@ -81,7 +81,7 @@ for (const [agent, dir] of [["Claude Code", env.CLAUDE_CONFIG_DIR || path.join(h
     const candidates = [path.join(dir, "skills", skill, "SKILL.md")];
     if (agent === "Codex") candidates.push(path.join(home, ".agents", "skills", skill, "SKILL.md"));
     const installed = candidates.some(existsSync);
-    report(`${agent} skill ${skill}`, installed ? "ok" : "missing", `Run ${setup}; install external skill ${skill} if still missing`, skill !== "impeccable");
+    report(`${agent} skill ${skill}`, installed ? "ok" : "missing", `Run ${setup}; inspect its skip reasons if still missing`);
   }
 }
 
@@ -105,7 +105,10 @@ const codex = command("codex", ["mcp", "list", "--json"]);
 const servers = codex.status === 0 ? json(codex.stdout) : null;
 const atlassian = Array.isArray(servers) ? servers.filter(server => server.enabled !== false && /atlassian|jira/i.test(server.name)) : [];
 let codexHealthy = false;
-for (const server of atlassian) if (await reachable(server.transport || {})) { codexHealthy = true; break; }
+for (const server of atlassian) {
+  // Codex owns OAuth credentials; a standalone HTTP probe cannot use them.
+  if (server.auth_status === "o_auth" || await reachable(server.transport || {})) { codexHealthy = true; break; }
+}
 report("Codex Atlassian MCP", codexHealthy ? "ok" : "missing", "Configure Atlassian with codex mcp add, authenticate with codex mcp login <name>, and check the server transport/credentials");
 let slack = Boolean(env.SLACK_WEBHOOK_URL?.trim()) || health.some(name => /slack/i.test(name) || /slack/i.test(JSON.stringify(claudeServers[name])));
 if (!slack && Array.isArray(servers)) {

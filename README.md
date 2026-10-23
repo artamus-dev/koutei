@@ -61,8 +61,8 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
 1. Install the tools:
 
    ```sh
-   brew install gh node git
-   npm i -g @openai/codex @alibaba-group/open-code-review
+   brew install gh node git jq
+   npm i -g @openai/codex @anthropic-ai/claude-code @alibaba-group/open-code-review @playwright/cli
    curl -fsSL https://cli.coderabbit.ai/install.sh | sh
    ```
 
@@ -71,19 +71,30 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
    ```sh
    gh auth login
    codex login
+   claude auth login
    coderabbit auth login
    ```
 
-3. Optional: install the `pr` and `tdd` skills from [mattpocock/skills](https://github.com/mattpocock/skills) with your skills installer, and the `playwright-cli` skill if you need web evidence. Without `pr`, PR bodies use the repo's own template or the bundled one.
-
-4. Clone this repo and link the skills:
+3. Clone this repo and run setup:
 
    ```sh
    gh repo clone kryoware/koutei ~/projects/koutei
    bash ~/projects/koutei/install.sh
    ```
 
-   It symlinks `ticket`, `prerelease` and `review-duty` into `~/.claude/skills`, `~/.codex/skills` and `~/.agents/skills`, whichever exist, moves a pre-rename history folder to `~/.koutei`, adds `.koutei/` to your global git ignore, and lists any missing CLIs.
+   Setup creates agent skill directories, links Koutei's `ticket`, `prerelease` and `review-duty`, and installs missing `pr`, `tdd`, `playwright-cli` and `impeccable` skills for both agents. It downloads complete skill folders from `mattpocock/skills`, `microsoft/playwright-cli` and `pbakaus/impeccable` using Git. Existing skills and links are preserved, including broken links (repair those manually using the reported path).
+
+   It registers the [Atlassian MCP](https://atlassian.github.io/atlassian-mcp-server/) in Claude Code's user `.claude.json` and Codex's `config.toml`, using `https://mcp.atlassian.com/v2/mcp`. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` override agent homes. Existing Jira MCP entries are preserved, even when disabled or unhealthy; setup reports the skip so you can repair or authorize that entry. Unrelated configuration values stay intact. Unreadable/invalid configuration is skipped with an error, never replaced. Re-running setup preserves installed skills and avoids duplicate MCP entries. Setup also retains the history migration and global `.koutei/` ignore behavior.
+
+4. Complete the manual authorization steps printed by setup:
+
+   ```sh
+   claude                      # run /mcp and authorize Atlassian
+   codex mcp login atlassian    # substitute the existing Jira server name if preserved
+   SKIP_CODERABBIT=1 node ~/projects/koutei/scripts/doctor.mjs
+   ```
+
+   CLI installation, CLI logins and OAuth authorization remain manual. Setup prints exact installation/login commands; it does not run them. Install missing tools, resolve any reported skips, rerun setup, then rerun doctor. Use `SKIP_CODERABBIT=0` if you intend to run CodeRabbit reviews.
 
 5. Connect chat (see [Chat](#chat-slack-teams)). In Claude, authorize the Slack connector (`/mcp`, or claude.ai connector settings). In Codex, enable the Slack app under connectors. Invite it to `#code-review`. For headless runs (review duty, launchd), also create a Slack app with a bot token, or a Teams Workflows webhook.
 
@@ -125,13 +136,14 @@ commands and MCP health handshakes (which can contact configured servers), never
 ticket or chat writes. Claude Code must be installed for its `claude mcp get`
 health check. Codex MCP checks support stdio and Streamable HTTP; HTTP servers
 must have usable configured headers or a bearer-token environment variable.
-OAuth managed only inside Codex cannot be used by the standalone handshake;
-doctor reports that connection as missing with a credential/transport fix.
+For Codex-managed OAuth, doctor accepts the CLI's authenticated `o_auth` status;
+this confirms saved authorization rather than a live server handshake. If tools
+fail inside Codex, reauthorize with `codex mcp login <name>`.
 Skills are checked in each agent's skills directory, with shared `~/.agents/skills`
 also accepted for Codex. `CODEX_HOME` and `CLAUDE_CONFIG_DIR` are respected.
-`impeccable` is optional: UI tickets invoke it before interface work when available;
-otherwise the agent gives setup instructions and continues. Non-UI tickets never
-invoke it. Classification events and PR bodies record the UI decision and reason.
+All four external skills, including `impeccable`, are required by doctor. UI tickets
+invoke impeccable before interface work; non-UI tickets never invoke it.
+Classification events and PR bodies record the UI decision and reason.
 
 ### Start from a ticket
 
@@ -263,7 +275,7 @@ Where the issue comes from is one switch, `JIRA_PROVIDER`:
 |---|---|---|
 | `mock` (default) | Reads `tests/fixtures/jira/issues.json` (or `$JIRA_FIXTURES`), which holds raw Jira REST v3 issues | Now, and in tests |
 | `rest` | `GET $JIRA_BASE_URL/rest/api/3/issue/<KEY>` with `JIRA_EMAIL` + `JIRA_API_TOKEN` (an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens)) | Going live from any agent or terminal |
-| Atlassian MCP | The agent fetches the issue through a connected Jira/Atlassian MCP; raw Jira JSON can be piped into `jira.mjs --normalize` | Any agent harness exposing the required MCP tools |
+| Atlassian MCP | The agent fetches the issue through a connected Jira/Atlassian MCP; raw Jira JSON can be piped into `jira.mjs --normalize` | Default for `/ticket` in Claude Code and Codex after MCP authorization |
 
 The ticket skill prefers a connected Jira/Atlassian MCP with issue-read and transition tools for live tickets. The agent performs and verifies checkpoint transitions through those tools, keeping `JIRA_PROVIDER=mock` in script shells to disable duplicate REST writes. This does not fetch fixtures: live issue reads use MCP. See [Jira status sync](skills/ticket/SKILL.md#jira-status-sync) for the procedure and resume behavior. The dashboard itself only reads local progress events.
 
