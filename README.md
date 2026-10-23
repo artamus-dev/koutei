@@ -257,7 +257,7 @@ Repeated checkpoints check the live status before transitioning. Concurrent sync
 
 ## Dashboard
 
-A local, read-only view of every ticket's stage, with what needs you first.
+A local view of every ticket's stage, with what needs you first, plus Clear and dated archives.
 
 ```sh
 npm run dashboard          # node dashboard/server.mjs, then open http://127.0.0.1:4477
@@ -268,6 +268,9 @@ npm run demo               # same UI with clearly fake sample tickets; one ticke
 - **Rail**: one column per stage, from Classify through Done. Each ticket slip shows its time at that stage, coloured green, then amber, then red as it ages, like a kitchen display. Slips slide to the next stage as events land. The `?` on each stage explains its gate.
 - **List**: a sortable table with a progress strip per ticket.
 - **Receipt**: click any slip (or open `#PAY-412`) for the full record: every stage with elapsed time and detail, cross-review findings, PR gate state, the staging link, and the raw event log.
+- **Clear**: confirms how many tickets will be archived; Cancel changes nothing. Confirm moves current `.jsonl` event files into a dated directory under `~/.koutei/archives/` (or `$KOUTEI_HOME/archives/`) and empties the live board without reloading. New events, even for the same ticket ID, start fresh histories. Workflow locks stay in place. If a filesystem error interrupts Clear, completed moves remain available in Archives; inspect both views before retrying.
+- **Archives**: browse each dated archive and open tickets in the same receipt, with stages, findings, PR, staging, event log and raw events. Archived details are read-only. In demo mode, Clear and archives affect memory only and reset when the demo server restarts.
+- **Local write protection**: `POST /api/clear` requires a matching Origin and Host on the loopback server and rejects cross-site requests. No CORS access is enabled; static and archive paths remain constrained. The dashboard does not approve, merge or release tickets.
 - **Bell**: switch on **Bell off → Bell on** in the top bar and a kitchen service bell rings whenever a ticket changes stage or status (at most once every 1.5 s, never on page load). The sound is synthesized in the browser with Web Audio, so there is no audio file or license. Browsers only allow sound after a click, so the button plays one ding to confirm. The setting is remembered.
 
 ![Dashboard rail with the Needs you strip and a slip per ticket at each stage](docs/images/dashboard-rail.png)
@@ -293,7 +296,7 @@ skills/ticket/scripts/event.sh PAY-412 request ok "Answer received" 'data={"id":
 skills/ticket/scripts/event.sh PAY-412 request ok "Approval handled" 'data={"id":"plan-1"}'
 ```
 
-Request events do not move the workflow or close its current stage. Pending requests appear in Needs you with their action text; each ticket is counted once even with multiple requests or an existing workflow `needs` reason. Resolving one ID leaves other reasons intact. Repeating a pending ID updates its action; use a new ID for each new request. Malformed request events are ignored. The dashboard remains read-only: the agent handles the answer or approval in its host and emits the resolution event. No answers, approval decisions, or secrets need to be stored in the event log.
+Request events do not move the workflow or close its current stage. Pending requests appear in Needs you with their action text; each ticket is counted once even with multiple requests or an existing workflow `needs` reason. Resolving one ID leaves other reasons intact. Repeating a pending ID updates its action; use a new ID for each new request. Malformed request events are ignored. Requests remain read-only in the dashboard: the agent handles the answer or approval in its host and emits the resolution event. No answers, approval decisions, or secrets need to be stored in the event log.
 
 The server binds to `127.0.0.1` only and serves a fixed list of files. Ticket text is rendered as text, never as HTML. To run it in Docker, set `HOST=0.0.0.0`, publish the port to localhost only (`-p 127.0.0.1:4477:4477`), and mount the events folder.
 
