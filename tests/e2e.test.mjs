@@ -65,6 +65,7 @@ function mkCtx(t) {
   Object.assign(env, {
     PATH: FAKES + path.delimiter + (process.env.PATH ?? process.env.Path ?? ""),
     POLL_SECONDS: "0",
+    KOUTEI_NO_BROWSER: "1",
     KOUTEI_HOME: fwd(path.join(dir, "home")),
     FAKE_GH_STATE: fwd(path.join(dir, "gh-state.json")),
     GIT_CONFIG_GLOBAL: fwd(gitconfig),
@@ -559,6 +560,44 @@ T("merge without --merge stops at ready and hands the merge to the user", (t) =>
   assert.equal(r.code, 0);
   assert.equal(state.merged, undefined);
   assert.match(events.at(-1).detail, /you merge this one/);
+});
+
+T("browser opening is cross-platform, optional, and best effort", (t) => {
+  for (const [platform, opener, args] of [
+    ["Darwin", "open", [PR_URL]],
+    ["Linux", "xdg-open", [PR_URL]],
+    ["MINGW64_NT-10.0", "cmd.exe", ["/c", "start", "", PR_URL]],
+  ]) {
+    const ctx = mkCtx(t);
+    const bin = path.join(ctx.dir, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "uname"), `#!/usr/bin/env bash\necho '${platform}'\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, opener), '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$OPENER_LOG"\necho unwanted-output\necho unwanted-error >&2\nexit "${OPENER_EXIT:-0}"\n', { mode: 0o755 });
+    const log = path.join(ctx.dir, "opened");
+    const bashEnv = path.join(ctx.dir, "bash-env");
+    fs.writeFileSync(bashEnv, 'export PATH="$(cd "$FAKE_OPENER_BIN" && pwd):$PATH"\n');
+    for (const mode of ["opened", "disabled", "failure", "merge"]) {
+      fs.rmSync(log, { force: true });
+      writeState(ctx, { prSequence: [snap({ reviews: [review("a", "APPROVED", HEAD_A)] })], mergeSha: MERGE_SHA });
+      const r = sh(ctx, WAIT_PR, [PR_URL, ...(mode === "merge" ? ["--merge"] : [])], { env: {
+        KOUTEI_NO_BROWSER: mode === "disabled" ? "1" : "0", OPENER_EXIT: mode === "failure" ? "1" : "0",
+        BASH_ENV: fwd(bashEnv), FAKE_OPENER_BIN: fwd(bin), OPENER_LOG: fwd(log),
+      } });
+      assert.equal(r.code, 0, `${platform}/${mode}: ${r.stderr}`);
+      assert.equal(r.stdout, mode === "merge" ? `Squashed and merged pull request\n${MERGE_SHA}\n` : "");
+      assert.doesNotMatch(r.stderr, /unwanted-output|unwanted-error/);
+      if (mode === "opened" || mode === "failure") {
+        assert.ok(fs.existsSync(log), `${platform}/${mode}: ${r.stderr}`);
+        assert.deepEqual(fs.readFileSync(log, "utf8").split("\n").slice(0, -1), args);
+      } else assert.equal(fs.existsSync(log), false);
+      if (mode !== "merge") {
+        const lines = r.stderr.trim().split(/\r?\n/);
+        assert.equal(lines[1], `Ready to merge: ${PR_URL}`);
+        assert.equal(lines.length, mode === "failure" ? 3 : 2);
+        if (mode === "failure") assert.equal(lines[2], "Browser opener unavailable or failed; open the PR URL above.");
+      }
+    }
+  }
 });
 
 T("--no-approval merges on green checks alone", (t) => {
