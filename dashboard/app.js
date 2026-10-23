@@ -535,6 +535,18 @@ function receiptEl(t) {
   const keys = STAGES.filter((s) => t.path.includes(s) || t.stages[s]);
   const rv = t.stages.review;
   const hasStaging = t.path.includes("staging") || t.stages.staging;
+  const copyStatus = h("p", { class: "note", role: "status", "aria-live": "polite" });
+  const copySession = async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    copyStatus.textContent = "";
+    try {
+      await navigator.clipboard.writeText(t.sessionId);
+      copyStatus.textContent = "Session ID copied";
+    } catch {
+      copyStatus.textContent = "Could not copy session ID. Try again.";
+    } finally { button.disabled = false; }
+  };
 
   const findings = t.findings.length
     ? t.findings.map((f) => h("div", { class: "finding" },
@@ -575,6 +587,13 @@ function receiptEl(t) {
         h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "" })))),
       t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.needsDetail))),
     h("hr", { class: "perf" }),
+    (t.sessionId || t.model || t.harness) && h("section", { class: "r-sec" },
+      h("h3", {}, "Agent"),
+      t.harness && h("p", {}, "Harness: ", h("span", {}, t.harness)),
+      t.model && h("p", {}, "Model: ", h("span", { class: "mono agent-id" }, t.model)),
+      t.sessionId && h("p", {}, "Session ID: ", h("code", { class: "agent-id" }, t.sessionId)),
+      t.sessionId && h("button", { class: "session-copy", type: "button", onclick: copySession }, "Copy session ID"),
+      t.sessionId && copyStatus),
     h("ol", { class: "r-stages" }, keys.map((k) => stageLine(t, k, now))),
     findings && h("section", { class: "r-sec" }, h("h3", {}, "Cross-review findings"), findings),
     (t.pr || t.prState) && h("section", { class: "r-sec" },

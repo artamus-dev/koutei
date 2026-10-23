@@ -65,6 +65,13 @@ export function fold(events) {
       byTicket.set(e.ticket, t);
     }
     for (const k of META) if (e[k]) t[k] = e[k];
+    if (typeof e.sessionId === "string" && e.sessionId.trim() && e.sessionId !== t.sessionId) {
+      delete t.model;
+      delete t.harness;
+    }
+    for (const k of ["sessionId", "model", "harness"]) {
+      if (typeof e[k] === "string" && e[k].trim()) t[k] = e[k];
+    }
     t.events.push(e);
     t.updated = e.ts;
 

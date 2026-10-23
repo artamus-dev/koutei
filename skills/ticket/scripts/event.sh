@@ -17,6 +17,11 @@ const fs = require("fs"), path = require("path");
 const { pathToFileURL } = require("url");
 const [dir, jira, ticket, stage, status, ...rest] = process.argv.slice(2);
 const e = { ts: new Date().toISOString(), ticket, stage, status };
+const sessionId = process.env.TICKET_AGENT_SESSION_ID || process.env.CODEX_SESSION_ID;
+if (sessionId) e.sessionId = sessionId;
+if (process.env.TICKET_AGENT_MODEL) e.model = process.env.TICKET_AGENT_MODEL;
+if (process.env.TICKET_AGENT_HARNESS) e.harness = process.env.TICKET_AGENT_HARNESS;
+else if (process.env.CODEX_SESSION_ID) e.harness = "Codex";
 for (const arg of rest) {
   const i = arg.indexOf("=");
   if (i < 1) { e.detail = arg; continue; }

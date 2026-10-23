@@ -9,6 +9,8 @@ Scripts live in this skill's `scripts/` directory; call them by absolute path. T
 
 Record progress so the dashboard (`node <kit>/dashboard/server.mjs`) shows where the ticket is. Export `TICKET=<id>` in every shell that runs a script: `crossreview.sh`, `wait-pr.sh` and `wait-staging.sh` then record their own events. Record every other transition yourself:
 
+Export `TICKET_AGENT_MODEL` and `TICKET_AGENT_HARNESS` from the active runtime's model ID and harness name when available. `event.sh` reads the original `CODEX_SESSION_ID` automatically for Codex; other harnesses can export their existing ID as `TICKET_AGENT_SESSION_ID`. Leave unavailable metadata unset; never generate a replacement session ID. Ticket details show these values and allow copying the session ID.
+
 ```sh
 <skill>/scripts/event.sh <id> <stage> <status> "<one-line detail>" [key=value ...]
 ```
