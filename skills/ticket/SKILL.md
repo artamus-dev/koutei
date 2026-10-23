@@ -134,6 +134,8 @@ Run it as a background command when the harness supports that, otherwise in a se
 
 ## 8. Staging (feature, bug)
 
+Skip this step when `<skill>/scripts/completion.sh` prints `merge` (repo AGENTS.md has `Completion: merge`): `wait-pr.sh --merge` already records `done ok` at the merge.
+
 ```sh
 TICKET=<id> <skill>/scripts/wait-staging.sh <merge-sha> --timeout 90
 ```

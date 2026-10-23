@@ -16,7 +16,11 @@ ev() { # status detail: records only when the state changes
 merged() {
   ev ok "$1"
   if [ -n "${TICKET:-}" ]; then
-    "$here/event.sh" "$TICKET" staging needs "detail=Start staging verification: TICKET=$TICKET bash '$here/wait-staging.sh' $sha" "pr=$url"
+    if [ "$("$here/completion.sh")" = merge ]; then
+      "$here/event.sh" "$TICKET" done ok "Merged ${sha:0:7}; ticket complete at merge" "pr=$url" completion=merge
+    else
+      "$here/event.sh" "$TICKET" staging needs "detail=Start staging verification: TICKET=$TICKET bash '$here/wait-staging.sh' $sha" "pr=$url"
+    fi
   fi
   echo "$sha"
 }

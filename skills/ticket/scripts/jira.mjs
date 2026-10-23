@@ -110,6 +110,7 @@ export async function syncEvent(event, history, env = process.env) {
   if (["classify", "workspace", "implement"].includes(event.stage) && event.status === "start") target = "In Progress";
   if (event.stage === "ask" && event.status === "ok") target = "In Review";
   if (event.stage === "staging" && event.status === "ok") target = "Done";
+  if (event.stage === "done" && event.status === "ok" && event.completion === "merge") target = "Done";
   const type = [...history, event].findLast((e) => e.type)?.type;
   if (event.stage === "done" && event.status === "ok" && ["spike", "investigate"].includes(type)) target = "Done";
   if (!target) return;

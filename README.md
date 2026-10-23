@@ -251,7 +251,9 @@ With `JIRA_PROVIDER=rest`, `event.sh` also syncs workflow checkpoints to Jira us
 | `staging ok` | Done |
 | `done ok` with recorded `type=spike` or `type=investigate` | Done |
 
-Include `type=` on the first event, as the ticket skill requires. A feature/bug `done ok` never substitutes for successful staging. Other events, including failed staging, do not transition Jira. The mock provider records events without changing Jira.
+| `done ok` with `completion=merge` (feature/bug, repo set to `Completion: merge`) | Done |
+
+Include `type=` on the first event, as the ticket skill requires. A feature/bug `done ok` never substitutes for successful staging unless the event carries `completion=merge`, which `wait-pr.sh` sets after a confirmed merge in merge-completion repos. Other events, including failed staging, do not transition Jira. The mock provider records events without changing Jira.
 
 Repeated checkpoints check the live status before transitioning. Concurrent syncs sharing an events directory are serialized per ticket. Jira errors are printed to stderr with the ticket, checkpoint, and recovery advice; the local event is retained and `event.sh` still exits successfully. Retry the same event after fixing the error. Requests time out after 15 seconds; waiting for another sync times out after 60 seconds. If a process is killed while syncing, remove the named `.jira-lock` directory only after confirming no sync is running. Use a shared events directory for agents working on the same ticket.
 
@@ -329,6 +331,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `JIRA_FIXTURES` | `tests/fixtures/jira/issues.json` | `jira.mjs` (mock) | Alternative fixture file |
 | `KOUTEI_HOME` | `~/.koutei` | `event.sh`, dashboard | Where events are written and read |
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
+| `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides a repo's `Completion:` line in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
 | `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` line in a repo's AGENTS.md overrides it per repo |
 | `CHAT_PROVIDER` | first configured | `chat.mjs`, `notify.sh`, review duty | `slack`, `slack-webhook`, `teams`, `stdout` or `none` |

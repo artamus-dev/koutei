@@ -217,6 +217,9 @@ T("Jira checkpoints resolve supported transitions and repeated events do not tra
   assert.deepEqual(applied, ["In Progress", "In Review", "Done"]);
   await event("classify", "wait");
   assert.equal(status, "To Do");
+  await event("classify", "start", "type=feature");
+  await event("done", "ok", "completion=merge");
+  assert.equal(status, "Done", "merge completion finishes a feature at merge");
   for (const type of ["spike", "investigate"]) {
     await event("classify", "start", `type=${type}`);
     await event("done", "ok");
@@ -582,6 +585,16 @@ T("a merged PR hands the card to staging verification with a resume command", (t
     assert.match(ticket.detail, /wait-staging\.sh' /);
     assert.ok(ticket.detail.includes(MERGE_SHA));
   }
+});
+
+T("merge completion finishes the ticket at merge with no staging gate", (t) => {
+  const { r, events } = gate(t, [snap({ state: "MERGED", mergeCommit: { oid: MERGE_SHA } })], undefined, { COMPLETION: "merge" });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(last(r), MERGE_SHA);
+  assert.deepEqual(statuses(events, "staging"), []);
+  const [ticket] = fold(events);
+  assert.equal(ticket.done, true);
+  assert.equal(ticket.events.at(-1).completion, "merge");
 });
 
 T("staging reports a failed deploy with its link", (t) => {
