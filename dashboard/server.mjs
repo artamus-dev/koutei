@@ -179,6 +179,21 @@ const server = http.createServer((req, res) => {
     req.on("close", () => clients.delete(res));
     return;
   }
+  if (!demo && /^\/reports\/[A-Za-z0-9][A-Za-z0-9_-]*\.(html|md)$/.test(pathname)) {
+    try {
+      const reports = fs.realpathSync(path.join(home, "reports"));
+      const file = fs.realpathSync(path.join(reports, pathname.slice("/reports/".length)));
+      if (path.dirname(file) !== reports || !fs.statSync(file).isFile()) throw new Error("Outside reports");
+      const body = fs.readFileSync(file);
+      res.writeHead(200, {
+        "Content-Type": pathname.endsWith(".html") ? HTML : "text/plain; charset=utf-8",
+        "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(req.method === "HEAD" ? undefined : body);
+    } catch { res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found"); }
+    return;
+  }
   const hit = Object.hasOwn(STATIC, pathname) ? STATIC[pathname] : null;
   if (!hit) { res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found"); return; }
   fs.readFile(path.join(dashDir, hit[0]), (err, body) => {

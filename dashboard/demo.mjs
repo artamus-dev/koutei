@@ -80,10 +80,7 @@ export function demoEvents(now = Date.now()) {
     ...workspace(497, "arch-31-sse-spike"),
     [494, "implement", "start", "Prototyping an SSE endpoint"],
     [420, "implement", "ok", "Prototype and load numbers collected"],
-    [419, "pr", "start", "Opening draft PR with findings"],
-    [415, "pr", "ok", "Draft PR #422 opened", { pr: PR(app, 422) }],
-    [414, "ask", "ok", "Findings posted to #code-review"],
-    [300, "done", "ok", "Spike findings delivered"],
+    [300, "done", "ok", "Offline HTML report delivered; throwaway worktree removed"],
   ], now));
 
   ev.push(...ticket("OPS-58", { title: "Why did checkout latency double since Tuesday?", type: "investigate", repo: web }, [

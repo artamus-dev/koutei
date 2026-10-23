@@ -628,23 +628,23 @@ T("STAGING_CHECK matches a custom deploy check name", (t) => {
 });
 
 // 5. Spike and investigation
-T("spike ticket ends at a draft PR and review request", (t) => {
+T("spike ticket ends with a linked report and skips PR and review request", (t) => {
   const ctx = mkCtx(t);
   const jr = JSON.parse(jira(["ARCH-31"]).stdout);
   flow(ctx, "ARCH-31", { title: jr.title, type: jr.type, repo: REPO, url: jr.url }, [
     ["classify", "start", "Reading the ticket"], ["classify", "ok", "Typed as spike"],
     ["workspace", "start"], ["workspace", "ok", "Throwaway branch"],
     ["implement", "start"], ["implement", "ok", "Prototype answers the question"],
-    ["pr", "start"], ["pr", "ok", "Draft PR with findings"],
-    ["ask", "ok", "Review requested"],
-    ["done", "ok", "Findings delivered"],
   ]);
+  record(ctx, "ARCH-31", "done", "ok", "Findings delivered", "link=/reports/ARCH-31.html");
   const [tk] = fold(readEvents(ctx, "ARCH-31"));
   assert.equal(tk.type, "spike");
   assert.deepEqual(tk.path, PATHS.spike);
   assert.deepEqual(Object.keys(tk.stages), PATHS.spike);
   assert.equal(tk.done, true);
   assert.equal(tk.stagingUrl, "");
+  assert.equal(tk.stages.done.link, "/reports/ARCH-31.html");
+  assert.equal(tk.pr, "");
 });
 
 T("investigation ticket skips workspace and PR and ends with a report", (t) => {

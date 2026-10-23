@@ -66,9 +66,10 @@ function statusIcon(status) {
   return icon(STATUS_ICON[status] || "minus", `ic-${status}`);
 }
 
-/* Safe links: only http(s) becomes an href */
-const SAFE_URL = /^https?:\/\//i;
+/* Safe links: http(s) and the dashboard's restricted report route. */
+const SAFE_URL = /^(?:https?:\/\/|\/reports\/[A-Za-z0-9][A-Za-z0-9_-]*\.(?:html|md)$)/i;
 function linkText(url) {
+  if (url.startsWith("/reports/")) return `Report: ${url.slice("/reports/".length)}`;
   const pr = url.match(/github[^/]*\/([^/]+\/[^/]+)\/pull\/(\d+)/);
   if (pr) return `${pr[1]} #${pr[2]}`;
   const jk = url.match(/\/job\/([^/]+)\/(?:job\/[^/]+\/)?(\d+)\/?$/);
