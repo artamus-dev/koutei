@@ -143,6 +143,75 @@ const jira = (args, env = {}, input) =>
   });
 
 const last = (r) => r.lines[r.lines.length - 1];
+
+T("Jira checkpoints resolve supported transitions and repeated events do not transition twice", async (t) => {
+  const ctx = mkCtx(t);
+  let status = "To Do";
+  let failure = 0;
+  let available = true;
+  const applied = [];
+  const server = http.createServer(async (req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (failure) { res.writeHead(failure).end("{}"); return; }
+    if (req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const id = JSON.parse(body).transition.id;
+      status = { todo: "To Do", working: "In Progress", review: "In Review", done: "Done" }[id];
+      applied.push(status);
+      res.writeHead(204).end();
+    } else if (req.url.includes("/transitions")) {
+      res.end(JSON.stringify({ transitions: available ? Object.entries({ todo: "To Do", working: "In Progress", review: "In Review", done: "Done" }).map(([id, name]) => ({ id, to: { name } })) : [] }));
+    } else res.end(JSON.stringify({ key: "KO-1", fields: { status: { name: status } } }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  Object.assign(ctx.env, { JIRA_PROVIDER: "rest", JIRA_BASE_URL: `http://127.0.0.1:${server.address().port}`, JIRA_EMAIL: "test@example.test", JIRA_API_TOKEN: "fake" });
+  async function event(stage, state, ...extra) {
+    return await new Promise((resolve, reject) => {
+      const child = spawn(BASH, [EVENT, "KO-1", stage, state, ...extra], { env: ctx.env });
+      let stderr = "";
+      child.stderr.on("data", (chunk) => stderr += chunk);
+      child.on("error", reject);
+      child.on("close", (code) => resolve({ code, stderr }));
+    });
+  }
+  await event("classify", "start", "type=feature");
+  await event("classify", "start", "type=feature");
+  assert.deepEqual(applied, ["In Progress"]);
+  await event("ask", "ok");
+  await event("ask", "ok");
+  assert.equal(status, "In Review");
+  await event("staging", "fail");
+  await event("done", "ok");
+  assert.equal(status, "In Review", "failed staging and feature completion cannot mark Done");
+  await event("staging", "ok");
+  await event("staging", "ok");
+  assert.deepEqual(applied, ["In Progress", "In Review", "Done"]);
+  await event("classify", "wait");
+  assert.equal(status, "To Do");
+  for (const type of ["spike", "investigate"]) {
+    await event("classify", "start", `type=${type}`);
+    await event("done", "ok");
+    await event("done", "ok");
+    assert.equal(status, "Done");
+  }
+  failure = 403;
+  const denied = await event("implement", "start");
+  assert.equal(denied.code, 0, "Jira outage must preserve local workflow recording");
+  assert.match(denied.stderr, /KO-1.*HTTP 403.*credentials.*Retry/);
+  assert.equal(readEvents(ctx, "KO-1").at(-1).stage, "implement");
+  failure = 0;
+  available = false;
+  assert.match((await event("implement", "start")).stderr, /No supported transition.*Done to In Progress.*workflow/);
+  available = true;
+  const before = applied.length;
+  await Promise.all([event("implement", "start"), event("implement", "start")]);
+  assert.equal(status, "In Progress", "failed sync can be retried");
+  assert.equal(applied.length, before + 1, "concurrent repeated events transition once");
+  delete ctx.env.JIRA_BASE_URL;
+  assert.match((await event("ask", "ok")).stderr, /Missing env: JIRA_BASE_URL/);
+});
 const statuses = (events, stage) => events.filter((e) => e.stage === stage).map((e) => e.status);
 
 function gate(t, seq, args = ["--merge", "--timeout", "1"], env = {}) {

@@ -176,6 +176,20 @@ Where the issue comes from is one switch, `JIRA_PROVIDER`:
 
 To go live, set `JIRA_PROVIDER=rest` and the three variables. Nothing else changes: the mock fixtures use the real REST v3 response shape, so the same normalizer handles both. The MCP route is convenient inside Claude but only works in an agent session. The REST provider also works from a terminal, from cron, and in Codex, which is why it is the default live path.
 
+With `JIRA_PROVIDER=rest`, `event.sh` also syncs workflow checkpoints to Jira using supported transitions resolved by destination status name:
+
+| Event | Jira status |
+|---|---|
+| `classify wait` (queued before work) | To Do |
+| `classify start`, `workspace start`, `implement start` | In Progress |
+| `ask ok` (submitted for human review) | In Review |
+| `staging ok` | Done |
+| `done ok` with recorded `type=spike` or `type=investigate` | Done |
+
+Include `type=` on the first event, as the ticket skill requires. A feature/bug `done ok` never substitutes for successful staging. Other events, including failed staging, do not transition Jira. The mock provider records events without changing Jira.
+
+Repeated checkpoints check the live status before transitioning. Concurrent syncs sharing an events directory are serialized per ticket. Jira errors are printed to stderr with the ticket, checkpoint, and recovery advice; the local event is retained and `event.sh` still exits successfully. Retry the same event after fixing the error. Requests time out after 15 seconds; waiting for another sync times out after 60 seconds. If a process is killed while syncing, remove the named `.jira-lock` directory only after confirming no sync is running. Use a shared events directory for agents working on the same ticket.
+
 ## Dashboard
 
 A local, read-only view of every ticket's stage, with what needs you first.
@@ -208,7 +222,7 @@ npm test                   # node --test tests/
 
 The end-to-end suite (38 tests, about 35 s) needs `bash`, `git`, `jq` and Node 20+, and makes no network calls. It drives the real scripts against a temporary git origin, a fake `gh` (`tests/fakes/gh.mjs`, scripted per test) and the Jira mock:
 
-- **Jira**: tickets are fetched through the mock, the provider seam is exercised, and a missing REST config fails.
+- **Jira**: tickets are fetched through the mock; a local fake Jira HTTP server covers checkpoint transitions, serial/concurrent repeats, failed staging, findings delivery, denied/missing transitions, and retry/config errors.
 - **Feature ticket**: goes from Jira through a worktree, commit, PR, gated merge (a stale approval is refused until the current head is approved) and staging, and ends done in the dashboard model.
 - **Merge gate**: refuses failed checks, conflicts, requested changes, drafts, stale approvals, missing checks and a head that moves before the merge.
 - **Staging**: covers a failed deploy, a missing deploy check, and a custom `STAGING_CHECK`.
