@@ -81,7 +81,7 @@ for (const [agent, dir] of [["Claude Code", env.CLAUDE_CONFIG_DIR || path.join(h
     const candidates = [path.join(dir, "skills", skill, "SKILL.md")];
     if (agent === "Codex") candidates.push(path.join(home, ".agents", "skills", skill, "SKILL.md"));
     const installed = candidates.some(existsSync);
-    report(`${agent} skill ${skill}`, installed ? "ok" : "missing", `Run ${setup}; install external skill ${skill} if still missing`);
+    report(`${agent} skill ${skill}`, installed ? "ok" : "missing", `Run ${setup}; install external skill ${skill} if still missing`, skill !== "impeccable");
   }
 }
 

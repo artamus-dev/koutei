@@ -79,6 +79,17 @@ test("doctor fails for a missing skill in either agent", t => {
   assert.match(result.stdout, /ok \[required\] Codex skill tdd/);
 });
 
+test("missing impeccable is optional so UI implementation can continue", t => {
+  const f = fixture(t);
+  for (const agent of [".claude", ".codex"]) {
+    fs.unlinkSync(path.join(f.home, agent, "skills", "impeccable", "SKILL.md"));
+  }
+  const result = f.run();
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /missing \[optional\] Claude Code skill impeccable.*install.sh/);
+  assert.match(result.stdout, /missing \[optional\] Codex skill impeccable.*install.sh/);
+});
+
 test("doctor fails for missing MCP servers without using the network", t => {
   const result = fixture(t).run({ MISSING_MCP: "1" });
   assert.equal(result.status, 1);

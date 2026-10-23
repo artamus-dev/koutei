@@ -9,6 +9,10 @@ Keep the PR to one logical change. Delete any section that truly does not apply,
 
 Ticket: <!-- KEY-123 + link -->
 
+UI work: <!-- yes | no — classification reason -->
+<!-- For UI work: UI guidance: impeccable guided the UI
+     Or: UI guidance: impeccable unavailable; continued without it -->
+
 ## Type of change
 
 - [ ] Feature
