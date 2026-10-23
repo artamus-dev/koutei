@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Local, read-only dashboard server. Usage: node dashboard/server.mjs [--demo] [--port N] [--page FILE]
+// Local dashboard server. Usage: node dashboard/server.mjs [--demo] [--port N] [--page FILE]
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 import { demoEvents, nextDemoEvent } from "./demo.mjs";
 
 const args = process.argv.slice(2);
@@ -27,6 +28,7 @@ if (!/^[\w.-]+\.html$/.test(page) || !fs.existsSync(path.join(dashDir, page))) {
 }
 const home = process.env.KOUTEI_HOME || path.join(os.homedir(), ".koutei");
 const eventsDir = path.join(home, "events");
+const archivesDir = path.join(home, "archives");
 if (!demo) fs.mkdirSync(eventsDir, { recursive: true });
 
 const HTML = "text/html; charset=utf-8";
@@ -39,21 +41,75 @@ const STATIC = {
 };
 
 const demoState = demo ? { events: demoEvents(), step: 0 } : null;
+const demoArchives = new Map();
+const archiveId = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_[a-f0-9-]{36}$/;
 
-function readEvents() {
-  if (demo) return demoState.events;
+function eventFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).filter(f => f.isFile() && f.name.endsWith(".jsonl")).map(f => f.name);
+}
+
+function readEvents(dir = eventsDir) {
+  if (demo && dir === eventsDir) return demoState.events;
   const out = [];
   let files = [];
-  try { files = fs.readdirSync(eventsDir).filter((f) => f.endsWith(".jsonl")); } catch {}
+  try { files = eventFiles(dir); } catch {}
   for (const f of files) {
     let text;
-    try { text = fs.readFileSync(path.join(eventsDir, f), "utf8"); } catch { continue; }
+    try { text = fs.readFileSync(path.join(dir, f), "utf8"); } catch { continue; }
     for (const line of text.split("\n")) {
       if (!line.trim()) continue;
       try { out.push(JSON.parse(line)); } catch {}
     }
   }
   return out;
+}
+
+function archiveEvents(id) {
+  if (!archiveId.test(id)) return null;
+  if (demo) return demoArchives.get(id) || null;
+  const dir = path.join(archivesDir, id);
+  try { if (!fs.lstatSync(dir).isDirectory()) return null; } catch { return null; }
+  return readEvents(dir);
+}
+
+function listArchives() {
+  let ids;
+  if (demo) ids = [...demoArchives.keys()];
+  else {
+    try { ids = fs.readdirSync(archivesDir); } catch (err) { if (err.code === "ENOENT") return []; throw err; }
+  }
+  return ids.filter(id => archiveId.test(id)).sort().reverse().flatMap(id => {
+    const events = archiveEvents(id);
+    return events ? [{ id, date: id.split("_")[0].replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/, "T$1:$2:$3.$4Z"), tickets: [...new Set(events.map(e => e.ticket).filter(Boolean))] }] : [];
+  });
+}
+
+function clearEvents() {
+  const id = `${new Date().toISOString().replace(/[:.]/g, "-")}_${randomUUID()}`;
+  if (demo) {
+    if (!demoState.events.length) return null;
+    demoArchives.set(id, demoState.events);
+    demoState.events = [];
+    demoState.step = 0;
+  } else {
+    const files = eventFiles(eventsDir);
+    if (!files.length) return null;
+    const locks = [];
+    try {
+      // Share event.sh's locks so Jira sync can finish reading its recorded history.
+      for (const file of files) {
+        const lock = path.join(eventsDir, `${file}.jira-lock`);
+        try { fs.mkdirSync(lock); }
+        catch (err) { if (err.code === "EEXIST") err.code = "EBUSY"; throw err; }
+        locks.push(lock);
+      }
+      const dir = path.join(archivesDir, id);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const file of files) fs.renameSync(path.join(eventsDir, file), path.join(dir, file));
+    } finally { for (const lock of locks) fs.rmdirSync(lock); }
+  }
+  broadcast();
+  return id;
 }
 
 function signature() {
@@ -75,12 +131,41 @@ function broadcast() {
 
 const server = http.createServer((req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  let pathname;
+  try { pathname = new URL(req.url, "http://localhost").pathname; } catch { res.writeHead(400).end(); return; }
+  if (pathname === "/api/clear" && req.method === "POST") {
+    const address = server.address();
+    const localHost = address.family === "IPv6" ? `[${address.address}]` : address.address;
+    const authority = `${localHost}:${address.port}`;
+    const loopback = ["127.0.0.1", "::1"].includes(address.address);
+    const allowedHosts = [authority, `localhost:${address.port}`];
+    if (!loopback || !allowedHosts.includes(req.headers.host) || req.headers.origin !== `http://${req.headers.host}` || (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin")) {
+      res.writeHead(403).end("Clear requires a same-origin request to the local server");
+      return;
+    }
+    try {
+      const id = clearEvents();
+      res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ id }));
+    } catch (err) {
+      console.error(`koutei clear: ${err.message}`);
+      broadcast();
+      res.writeHead(err.code === "EBUSY" ? 409 : 500).end(err.code === "EBUSY" ? "A ticket is syncing. Wait for it to finish, then try Clear again." : "Could not finish archiving. Check the live board and archives before retrying.");
+    }
+    return;
+  }
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
-  let pathname;
-  try { pathname = new URL(req.url, "http://localhost").pathname; } catch { res.writeHead(400).end(); return; }
+
+  if (pathname === "/api/archives" || pathname.startsWith("/api/archives/")) {
+    try {
+      const data = pathname === "/api/archives" ? { archives: listArchives() } : { events: archiveEvents(pathname.slice("/api/archives/".length)) };
+      if (data.events === null) { res.writeHead(404).end(); return; }
+      res.writeHead(200, { "Content-Type": "application/json" }).end(req.method === "HEAD" ? undefined : JSON.stringify(data));
+    } catch { res.writeHead(500).end("Could not read archives"); }
+    return;
+  }
 
   if (pathname === "/api/events") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });

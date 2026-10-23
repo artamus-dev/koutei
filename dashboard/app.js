@@ -108,16 +108,17 @@ function timerFor(kind, t, now, stageKey) {
   const s = t.stages[stageKey];
   return [s ? fmtDur(elapsed(s, now)) : "", "idle"];
 }
-function timerEl(kind, t, { cls = "timer", stageKey, title } = {}) {
-  const [text, level] = timerFor(kind, t, Date.now(), stageKey);
+function timerEl(kind, t, { cls = "timer", stageKey, title, now = Date.now() } = {}) {
+  const [text, level] = timerFor(kind, t, now, stageKey);
   return h("span", { class: cls, title, "data-level": level, dataset: { timer: kind, id: t.id, ...(stageKey ? { stage: stageKey } : {}) } }, text);
 }
 function refreshTimers() {
   const now = Date.now();
   for (const el of document.querySelectorAll("[data-timer]")) {
-    const t = state.byId.get(el.dataset.id);
+    const archived = state.archived && el.closest("#receipt");
+    const t = archived ? state.archived.byId.get(el.dataset.id) : state.byId.get(el.dataset.id);
     if (!t) continue;
-    const [text, level] = timerFor(el.dataset.timer, t, now, el.dataset.stage);
+    const [text, level] = timerFor(el.dataset.timer, t, archived ? Date.parse(state.archived.date) : now, el.dataset.stage);
     if (el.textContent !== text) el.textContent = text;
     if (el.dataset.level !== undefined && el.dataset.level !== level) el.dataset.level = level;
   }
@@ -128,9 +129,70 @@ const state = {
   loaded: false, error: false, demo: false, home: "", tickets: [], byId: new Map(), live: null,
   q: "", status: "all", type: "all", repo: "all", station: "", view: "rail",
   sort: { key: "", dir: "asc" }, selected: "", showAllDone: false, logOpen: false,
+  archivesOpen: false, archives: [], archived: null, clearing: false,
 };
 let trigger = null; // { id, scope } of the element that opened the receipt
 let receiptSig = "";
+
+function historyStatus(text) {
+  $("#archive-status").hidden = !text;
+  $("#archive-status").textContent = text;
+}
+
+async function loadArchives() {
+  try {
+    const res = await fetch("/api/archives");
+    if (!res.ok) throw new Error();
+    state.archives = (await res.json()).archives;
+    renderArchives();
+  } catch { historyStatus("Could not load archives. Close Archives and open it to retry."); }
+}
+
+function renderArchives() {
+  $("#archives").replaceChildren(h("h2", { id: "archives-title" }, "Archived tickets"),
+    ...(!state.archives.length ? [h("p", {}, "No archives yet. Clear moves the current board here.")] : []),
+    ...state.archives.map(archive => h("section", {},
+      h("h3", {}, new Date(archive.date).toLocaleString()),
+      h("ul", {}, archive.tickets.map(id => h("li", {}, h("button", {
+        type: "button", dataset: { archive: archive.id, archivedTicket: id },
+        onclick: async (e) => {
+          const button = e.currentTarget;
+          button.disabled = true;
+          try {
+            const res = await fetch(`/api/archives/${encodeURIComponent(archive.id)}`);
+            if (!res.ok) throw new Error();
+            const tickets = fold((await res.json()).events);
+            state.archived = { id: archive.id, date: archive.date, byId: new Map(tickets.map(t => [t.id, t])) };
+            receiptSig = "";
+            openTicket(id, button);
+          } catch { historyStatus("Could not open archived ticket. Try again."); }
+          finally { button.disabled = false; }
+        },
+      }, id)))))));
+}
+
+async function clearBoard() {
+  if (state.clearing || !state.tickets.length) return;
+  if (!confirm(`Archive all ${state.tickets.length} tickets and clear the board? History will remain available in Archives.`)) return;
+  state.clearing = true;
+  updateControls();
+  historyStatus("");
+  try {
+    const res = await fetch("/api/clear", { method: "POST" });
+    if (res.status === 409) {
+      historyStatus("A ticket is syncing. Wait for it to finish, then try Clear again.");
+      return;
+    }
+    if (!res.ok) throw new Error();
+    closeReceipt();
+    $("#updates-list").replaceChildren();
+    $("#updates").hidden = true;
+    await load();
+    if (state.archivesOpen) await loadArchives();
+    historyStatus("Board cleared. History is available in Archives.");
+  } catch { historyStatus("Could not finish archiving. Check the board and Archives, then try again."); load(); }
+  finally { state.clearing = false; updateControls(); }
+}
 
 function matches(t, skipStatus = false) {
   if (state.type !== "all" && t.type !== state.type) return false;
@@ -510,6 +572,10 @@ function clearFilters() {
 
 /* Top bar */
 function updateControls() {
+  $("#clear").disabled = state.clearing || !state.loaded || state.error || !state.tickets.length;
+  $("#clear").textContent = state.clearing ? "Archiving…" : "Clear";
+  $("#archives-toggle").setAttribute("aria-expanded", String(state.archivesOpen));
+  $("#archives").hidden = !state.archivesOpen;
   for (const b of document.querySelectorAll("[data-status]")) b.setAttribute("aria-pressed", String(b.dataset.status === state.status));
   $("#needs-tab-count").textContent = String(state.tickets.filter((t) => t.needsYou && matches(t, true)).length);
   $("#demo-badge").hidden = !state.demo;
@@ -541,8 +607,8 @@ function updateControls() {
     tab.setAttribute("aria-selected", String(on));
     tab.tabIndex = on ? 0 : -1;
   }
-  $("#panel-rail").hidden = state.view !== "rail";
-  $("#panel-list").hidden = state.view !== "list";
+  $("#panel-rail").hidden = state.archivesOpen || state.view !== "rail";
+  $("#panel-list").hidden = state.archivesOpen || state.view !== "list";
 }
 
 /* Receipt */
@@ -592,7 +658,7 @@ function stageLine(t, key, now) {
 }
 
 function receiptEl(t) {
-  const now = Date.now();
+  const now = state.archived ? Date.parse(state.archived.date) : Date.now();
   const keys = STAGES.filter((s) => t.path.includes(s) || t.stages[s]);
   const rv = t.stages.review;
   const hasStaging = t.path.includes("staging") || t.stages.staging;
@@ -638,6 +704,7 @@ function receiptEl(t) {
         h("h2", { class: "r-id", id: "receipt-title", tabindex: "-1" }, t.id),
         h("button", { class: "r-close", type: "button", "aria-label": "Close", onclick: closeReceipt }, icon("close"))),
       h("p", { class: "r-title" }, t.title || "Untitled ticket"),
+      state.archived && h("p", { class: "note" }, `Archived · Read-only · ${new Date(state.archived.date).toLocaleString()}`),
       h("p", { class: "r-meta" },
         h("span", { class: `tag type-${t.type}` }, TYPE_NAME[t.type]),
         t.repo && h("span", { class: "mono" }, t.repo),
@@ -645,8 +712,8 @@ function receiptEl(t) {
         h("time", { class: "mono", datetime: t.created }, `Opened ${fmtOpened(t.created)}`)),
       h("dl", { class: "r-figs" },
         h("div", { class: "r-now" }, h("dt", {}, `Now at ${stationOf(t)}`), h("dd", {}, stamp(t))),
-        !isDone(t) && h("div", {}, h("dt", {}, "At station"), h("dd", {}, timerEl("station", t, { cls: "plain" }))),
-        h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "" })))),
+        !isDone(t) && h("div", {}, h("dt", {}, "At station"), h("dd", {}, timerEl("station", t, { cls: "plain", now }))),
+        h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "", now })))),
       t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.needsDetail))),
     h("hr", { class: "perf" }),
     (t.sessionId || t.model || t.harness) && h("section", { class: "r-sec" },
@@ -654,7 +721,7 @@ function receiptEl(t) {
       t.harness && h("p", {}, "Harness: ", h("span", {}, t.harness)),
       t.model && h("p", {}, "Model: ", h("span", { class: "mono agent-id" }, t.model)),
       t.sessionId && h("p", {}, "Session ID: ", h("code", { class: "agent-id" }, t.sessionId)),
-      t.sessionId && h("button", { class: "session-copy", type: "button", onclick: copySession }, "Copy session ID"),
+      t.sessionId && !state.archived && h("button", { class: "session-copy", type: "button", onclick: copySession }, "Copy session ID"),
       t.sessionId && copyStatus),
     h("ol", { class: "r-stages" }, keys.map((k) => stageLine(t, k, now))),
     findings && h("section", { class: "r-sec" }, h("h3", {}, "Cross-review findings"), findings),
@@ -665,13 +732,14 @@ function receiptEl(t) {
       t.prState?.review === "stale" && h("p", { class: "note" }, "The approval predates the latest push. Approve the current head to continue.")),
     hasStaging && h("section", { class: "r-sec" }, h("h3", {}, "Staging"), staging),
     log,
+    state.archived && h("details", { class: "r-log" }, h("summary", {}, "Raw events"), h("pre", {}, JSON.stringify(t.events, null, 2))),
   ].filter(Boolean);
 }
 
 function renderReceipt() {
   const el = $("#receipt");
   $("#receipt-backdrop").hidden = !state.selected;
-  const t = state.byId.get(state.selected);
+  const t = state.archived ? state.archived.byId.get(state.selected) : state.byId.get(state.selected);
   if (!state.selected) {
     el.classList.remove("open");
     el.inert = true;
@@ -679,7 +747,7 @@ function renderReceipt() {
     return;
   }
   const wasOpen = el.classList.contains("open");
-  const sig = `${state.selected}|${t ? `${t.updated}|${t.events.length}` : state.loaded ? "none" : "loading"}`;
+  const sig = `${state.selected}|${state.archived?.id || "live"}|${t ? `${t.updated}|${t.events.length}` : state.loaded ? "none" : "loading"}`;
   el.inert = false;
   el.classList.add("open");
   el.setAttribute("aria-labelledby", "receipt-title");
@@ -713,6 +781,7 @@ function markSelected() {
 }
 
 function openTicket(id, origin) {
+  if (!origin?.dataset.archive) state.archived = null;
   trigger = { id, scope: origin?.dataset.scope || "rail" };
   if (location.hash !== `#${id}`) history.pushState(null, "", `#${encodeURIComponent(id)}`);
   state.selected = id;
@@ -724,17 +793,20 @@ function closeReceipt() {
   if (!state.selected) return;
   const t = trigger;
   state.selected = "";
+  state.archived = null;
   if (location.hash) history.pushState(null, "", location.pathname + location.search);
   markSelected();
   renderReceipt();
   const back = t && [...document.querySelectorAll("[data-ticket]")].find((el) => el.dataset.ticket === t.id && el.dataset.scope === t.scope);
-  (back || $("#main")).focus?.();
+  const archiveBack = [...document.querySelectorAll("[data-archived-ticket]")].find(el => el.dataset.archivedTicket === t?.id);
+  (back || archiveBack || $("#main")).focus?.();
 }
 
 function syncFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id === state.selected) return;
   state.selected = id;
+  state.archived = null;
   if (!id) receiptSig = "";
   markSelected();
   renderReceipt();
@@ -744,6 +816,7 @@ function syncFromHash() {
 function render() {
   updateControls();
   renderNeeds();
+  if (state.archivesOpen) $("#needs").hidden = true;
   const msg = messageEl();
   if (state.view === "rail") {
     renderRail();
@@ -780,6 +853,14 @@ function setHot(stage) {
 }
 
 function wire() {
+  $("#clear").addEventListener("click", clearBoard);
+  $("#archives-toggle").addEventListener("click", () => {
+    closeReceipt();
+    state.archivesOpen = !state.archivesOpen;
+    historyStatus("");
+    render();
+    if (state.archivesOpen) loadArchives();
+  });
   $("#receipt-backdrop").addEventListener("click", closeReceipt);
   $("#q").addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
   $("#f-type").addEventListener("change", (e) => { state.type = e.target.value; render(); });
