@@ -11,7 +11,7 @@ test('stage choices survive resume and keep user skips visible', (t) => {
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
   const cli = (...args) => {
     const result = spawnSync(process.execPath, ['skills/ticket/scripts/stages.mjs', 'KO-10', 'feature', ...args], {
-      encoding: 'utf8', env: { ...process.env, KOUTEI_HOME: home, JIRA_PROVIDER: 'mock' },
+      encoding: 'utf8', env: { ...process.env, KOUTEI_HOME: home },
     });
     assert.equal(result.status, 0, result.stderr);
     return JSON.parse(result.stdout);
@@ -38,7 +38,7 @@ test('stage choices survive resume and keep user skips visible', (t) => {
 test('concurrent choices cannot save conflicting skips', async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-choice-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const env = { ...process.env, KOUTEI_HOME: home, JIRA_PROVIDER: 'mock' };
+  const env = { ...process.env, KOUTEI_HOME: home };
   const choose = (stage) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ['skills/ticket/scripts/stages.mjs', 'RACE', 'feature', '--skip', stage], { env });
     child.on('error', reject);
@@ -63,7 +63,7 @@ test('only applicable stages are offered and all stages preserves each work type
   };
   for (const [type, options] of Object.entries(expected)) {
     const result = spawnSync(process.execPath, ['skills/ticket/scripts/stages.mjs', type, type, '--all'], {
-      encoding: 'utf8', env: { ...process.env, KOUTEI_HOME: home, JIRA_PROVIDER: 'mock' },
+      encoding: 'utf8', env: { ...process.env, KOUTEI_HOME: home },
     });
     assert.equal(result.status, 0, result.stderr);
     const plan = JSON.parse(result.stdout);

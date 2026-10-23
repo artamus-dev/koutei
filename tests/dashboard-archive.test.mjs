@@ -64,14 +64,14 @@ test("demo clear archives only in memory and repeated clears preserve separate a
 
 test("clear refuses active workflow locks without moving history, then retains separate archives", async t => {
   const d = await dashboard(t);
-  fs.mkdirSync(path.join(d.home, "events", "TEST-1.jsonl.jira-lock"));
+  fs.mkdirSync(path.join(d.home, "events", "TEST-1.jsonl.event-lock"));
   assert.equal((await d.clear()).status, 409);
   assert.deepEqual((await d.get("/api/events")).events, [d.event]);
   assert.deepEqual((await d.get("/api/archives")).archives, []);
-  fs.rmdirSync(path.join(d.home, "events", "TEST-1.jsonl.jira-lock"));
+  fs.rmdirSync(path.join(d.home, "events", "TEST-1.jsonl.event-lock"));
   await d.clear();
   fs.writeFileSync(d.file, JSON.stringify({ ...d.event, detail: "Second run" }));
   await d.clear();
   assert.equal((await d.get("/api/archives")).archives.length, 2);
-  assert.equal(fs.readdirSync(path.join(d.home, "events")).some(file => file.endsWith(".jira-lock")), false);
+  assert.equal(fs.readdirSync(path.join(d.home, "events")).some(file => file.endsWith(".event-lock")), false);
 });

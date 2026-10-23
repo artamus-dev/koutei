@@ -44,7 +44,7 @@ What happens:
 6. **PR**: a draft with the `pr` template. The Summary is a component diff (`<Dashboard>` gains `<PendingSection>`), Evidence holds before/after screenshots, Merge Danger is two-way door / layout. Footer:
 
    ```text
-   Ticket: PAY-412 https://jira.example.com/browse/PAY-412
+   Ticket: PAY-412 https://github.com/acme/app/issues/412
    Media: required
    Cross-review: pass after 2 rounds, 1 P2 fixed
    UI work: yes — adds a Pending chip, transfer detail screen and empty-state copy

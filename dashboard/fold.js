@@ -16,7 +16,7 @@ export const STAGE_LABELS = {
 };
 
 export const STAGE_GATES = {
-  classify: "Ticket read from Jira and typed as feature, bug, spike or investigation; acceptance criteria restated.",
+  classify: "GitHub issue read and typed as feature, bug, spike or investigation; acceptance criteria restated.",
   workspace: "New git worktree and branch from the base. Investigations stay read-only in the current checkout.",
   implement: "Code and tests. Bugs start with a failing regression test. Investigations gather evidence here.",
   review: "crossreview.sh: OCR and CodeRabbit on the host, Codex verifies read-only. Pass required, at most 3 rounds.",
@@ -68,9 +68,18 @@ export function fold(events) {
     if (typeof e.sessionId === "string" && e.sessionId.trim() && e.sessionId !== t.sessionId) {
       delete t.model;
       delete t.harness;
+      delete t.reasoning;
     }
-    for (const k of ["sessionId", "model", "harness"]) {
+    for (const k of ["sessionId", "model", "harness", "reasoning"]) {
       if (typeof e[k] === "string" && e[k].trim()) t[k] = e[k];
+    }
+    if (e.sessionId && e.usage && ["input", "output", "cached", "cacheWrite", "total"].every(k => Number.isSafeInteger(e.usage[k]) && e.usage[k] >= 0) && e.usage.total === e.usage.input + e.usage.output && e.usage.cached + e.usage.cacheWrite <= e.usage.input) {
+      t.usageBySession ||= {};
+      Object.defineProperty(t.usageBySession, e.sessionId, { value: e.usage, configurable: true, enumerable: true });
+      t.usage = Object.values(t.usageBySession).reduce((sum, usage) => {
+        for (const key of Object.keys(sum)) sum[key] += usage[key];
+        return sum;
+      }, { input: 0, output: 0, cached: 0, cacheWrite: 0, total: 0 });
     }
     t.events.push(e);
     t.updated = e.ts;
