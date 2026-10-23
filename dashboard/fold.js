@@ -53,13 +53,25 @@ export function fold(events) {
     .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
 
   for (const e of sorted) {
+    if (e.stage === "request" && (
+      typeof e.data?.id !== "string" || !e.data.id.trim() ||
+      !["needs", "ok"].includes(e.status) ||
+      (e.status === "needs" && (!["answer", "approval"].includes(e.data.kind) || typeof e.detail !== "string" || !e.detail.trim()))
+    )) continue;
     let t = byTicket.get(e.ticket);
     if (!t) {
-      t = { id: e.ticket, title: "", type: "feature", repo: "", url: "", pr: "", branch: "", stages: {}, events: [], created: e.ts };
+      t = { id: e.ticket, title: "", type: "feature", repo: "", url: "", pr: "", branch: "", stages: {}, events: [], requests: new Map(), stage: "classify", status: "start", detail: "", created: e.ts };
       byTicket.set(e.ticket, t);
     }
     for (const k of META) if (e[k]) t[k] = e[k];
     t.events.push(e);
+    t.updated = e.ts;
+
+    if (e.stage === "request") {
+      if (e.status === "needs") t.requests.set(e.data.id, { id: e.data.id, kind: e.data.kind, detail: e.detail });
+      else t.requests.delete(e.data.id);
+      continue;
+    }
 
     // Starting a later stage closes every open earlier one.
     for (const s of Object.values(t.stages)) if (!s.end && s.key !== e.stage) s.end = e.ts;
@@ -82,12 +94,19 @@ export function fold(events) {
   return [...byTicket.values()].map((t) => {
     if (!TYPES.includes(t.type)) t.type = "feature";
     const cur = t.stages[t.stage];
+    const requests = [...t.requests.values()];
+    const needsDetail = [
+      ...(t.status === "needs" ? [t.detail || "Waiting on you"] : []),
+      ...requests.map((r) => `${r.kind === "answer" ? "Answer" : "Approval"}: ${r.detail}`),
+    ].join(" · ");
     return {
       ...t,
+      requests,
+      needsDetail,
       path: PATHS[t.type],
-      stageStart: cur.start,
+      stageStart: cur?.start || t.created,
       done: t.stage === "done" && t.status === "ok",
-      needsYou: t.status === "needs",
+      needsYou: t.status === "needs" || requests.length > 0,
       findings: t.stages.review?.data?.findings || [],
       prState: t.stages.merge?.data || null,
       stagingUrl: t.stages.staging?.status === "ok" ? t.stages.staging.link : "",
