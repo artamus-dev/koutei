@@ -17,10 +17,9 @@ const EVENT = `${SCRIPTS}/event.sh`;
 const WAIT_PR = `${SCRIPTS}/wait-pr.sh`;
 const WAIT_STAGING = `${SCRIPTS}/wait-staging.sh`;
 const NOTIFY = `${SCRIPTS}/notify.sh`;
-const JIRA = path.join(ROOT, "skills", "ticket", "scripts", "jira.mjs");
 const PRERELEASE = fwd(path.join(ROOT, "skills", "prerelease", "scripts", "prerelease.sh"));
 const SERVER = path.join(ROOT, "dashboard", "server.mjs");
-const FIXTURES = path.join(ROOT, "tests", "fixtures", "jira", "issues.json");
+const FIXTURES = path.join(ROOT, "tests", "fixtures", "issues.json");
 
 function findBash() {
   const candidates = [process.env.E2E_BASH, "bash", "C:/Program Files/Git/bin/bash.exe", "C:/Program Files/Git/usr/bin/bash.exe"].filter(Boolean);
@@ -59,12 +58,13 @@ function mkCtx(t) {
   fs.writeFileSync(gitconfig, '[user]\n\tname = E2E\n\temail = e2e@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n[protocol "file"]\n\tallow = always\n');
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (/^(path|node_test_context|jira_.*|slack_.*|teams_.*|chat_provider|review_.*|auto_approve|trivial_.*|sensitive_paths|tts_gh|crossreview_p3|ticket|staging_check|poll_seconds|review_slack_channel|host|port)$/i.test(k)) continue;
+    if (/^(path|node_test_context|slack_.*|teams_.*|chat_provider|review_.*|auto_approve|trivial_.*|sensitive_paths|tts_gh|crossreview_p3|ticket|ticket_agent_.*|claude_effort|claude_code_effort_level|codex_session_id|staging_check|poll_seconds|review_slack_channel|host|port)$/i.test(k)) continue;
     env[k] = v;
   }
   Object.assign(env, {
     PATH: FAKES + path.delimiter + (process.env.PATH ?? process.env.Path ?? ""),
     POLL_SECONDS: "0",
+    KOUTEI_NO_BROWSER: "1",
     KOUTEI_HOME: fwd(path.join(dir, "home")),
     FAKE_GH_STATE: fwd(path.join(dir, "gh-state.json")),
     GIT_CONFIG_GLOBAL: fwd(gitconfig),
@@ -135,12 +135,7 @@ function flow(ctx, ticket, meta, steps) {
   });
 }
 
-const jira = (args, env = {}, input) =>
-  spawnSync(process.execPath, [JIRA, ...args], {
-    env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("JIRA_"))), ...env },
-    encoding: "utf8",
-    input,
-  });
+const issueFixture = (key) => ({ stdout: JSON.stringify(JSON.parse(fs.readFileSync(FIXTURES, "utf8"))[key]), status: 0 });
 
 
 T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) => {
@@ -171,90 +166,6 @@ T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) =>
 });
 
 const last = (r) => r.lines[r.lines.length - 1];
-T("Jira checkpoints resolve supported transitions and repeated events do not transition twice", async (t) => {
-  const ctx = mkCtx(t);
-  let status = "To Do";
-  let failure = 0;
-  let available = true;
-  const applied = [];
-  const server = http.createServer(async (req, res) => {
-    res.setHeader("Content-Type", "application/json");
-    if (failure) { res.writeHead(failure).end("{}"); return; }
-    if (req.method === "POST") {
-      let body = "";
-      for await (const chunk of req) body += chunk;
-      const id = JSON.parse(body).transition.id;
-      status = { todo: "To Do", working: "In Progress", review: "In Review", done: "Done" }[id];
-      applied.push(status);
-      res.writeHead(204).end();
-    } else if (req.url.includes("/transitions")) {
-      res.end(JSON.stringify({ transitions: available ? Object.entries({ todo: "To Do", working: "In Progress", review: "In Review", done: "Done" }).map(([id, name]) => ({ id, to: { name } })) : [] }));
-    } else res.end(JSON.stringify({ key: "KO-1", fields: { status: { name: status } } }));
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => server.close());
-  Object.assign(ctx.env, { JIRA_PROVIDER: "rest", JIRA_BASE_URL: `http://127.0.0.1:${server.address().port}`, JIRA_EMAIL: "test@example.test", JIRA_API_TOKEN: "fake" });
-  async function event(stage, state, ...extra) {
-    return await new Promise((resolve, reject) => {
-      const child = spawn(BASH, [EVENT, "KO-1", stage, state, ...extra], { env: ctx.env });
-      let stderr = "";
-      child.stderr.on("data", (chunk) => stderr += chunk);
-      child.on("error", reject);
-      child.on("close", (code) => resolve({ code, stderr }));
-    });
-  }
-  await event("classify", "start", "type=feature");
-  await event("classify", "start", "type=feature");
-  assert.deepEqual(applied, ["In Progress"]);
-  await event("ask", "ok");
-  await event("ask", "ok");
-  assert.equal(status, "In Review");
-  await event("staging", "fail");
-  await event("done", "ok");
-  assert.equal(status, "In Review", "failed staging and feature completion cannot mark Done");
-  await event("staging", "ok");
-  await event("staging", "ok");
-  assert.deepEqual(applied, ["In Progress", "In Review", "Done"]);
-  await event("classify", "wait");
-  assert.equal(status, "To Do");
-  await event("classify", "start", "type=feature");
-  await event("done", "ok", "completion=merge");
-  assert.equal(status, "Done", "merge completion finishes a feature at merge");
-  for (const type of ["spike", "investigate"]) {
-    await event("classify", "start", `type=${type}`);
-    await event("done", "ok");
-    await event("done", "ok");
-    assert.equal(status, "Done");
-  }
-  failure = 403;
-  const denied = await event("implement", "start");
-  assert.equal(denied.code, 0, "Jira outage must preserve local workflow recording");
-  assert.match(denied.stderr, /KO-1.*HTTP 403.*credentials.*Retry/);
-  assert.equal(readEvents(ctx, "KO-1").at(-1).stage, "implement");
-  failure = 0;
-  available = false;
-  assert.match((await event("implement", "start")).stderr, /No supported transition.*Done to In Progress.*workflow/);
-  available = true;
-  const before = applied.length;
-  await Promise.all([event("implement", "start"), event("implement", "start")]);
-  assert.equal(status, "In Progress", "failed sync can be retried");
-  assert.equal(applied.length, before + 1, "concurrent repeated events transition once");
-  const lock = path.join(ctx.home, "events/KO-1.jsonl.jira-lock");
-  fs.mkdirSync(lock);
-  const logged = readEvents(ctx, "KO-1").length;
-  const pending = [event("classify", "wait"), event("implement", "start")];
-  let whileLocked;
-  try {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    whileLocked = readEvents(ctx, "KO-1").length;
-  } finally { fs.rmdirSync(lock); }
-  await Promise.all(pending);
-  assert.equal(whileLocked, logged, "recording and Jira sync share the same lock");
-  const latest = readEvents(ctx, "KO-1").at(-1);
-  assert.equal(status, latest.stage === "classify" ? "To Do" : "In Progress");
-  delete ctx.env.JIRA_BASE_URL;
-  assert.match((await event("ask", "ok")).stderr, /Missing env: JIRA_BASE_URL/);
-});
 const statuses = (events, stage) => events.filter((e) => e.stage === stage).map((e) => e.status);
 
 function gate(t, seq, args = ["--merge", "--timeout", "1"], env = {}) {
@@ -340,10 +251,10 @@ T("event.sh records key=value fields, attached data and sanitized ticket file na
   assert.equal(sh(ctx, EVENT, ["X", "classify"]).code, 64);
 });
 
-// 1. Jira source
+// 1. GitHub Issues source
 T("event.sh carries harness session metadata through the dashboard API", async (t) => {
   const ctx = mkCtx(t);
-  Object.assign(ctx.env, { CODEX_SESSION_ID: "session-from-harness", TICKET_AGENT_MODEL: "example-model", TICKET_AGENT_HARNESS: "Codex" });
+  Object.assign(ctx.env, { CODEX_SESSION_ID: "session-from-harness", TICKET_AGENT_MODEL: "example-model", TICKET_AGENT_HARNESS: "Codex", TICKET_AGENT_REASONING: "high", TICKET_AGENT_USAGE: JSON.stringify({ input_tokens: 100, cached_input_tokens: 40, output_tokens: 20 }) });
   record(ctx, "DEMO-SESSION", "classify", "start");
   const srv = await startServer(ctx);
   try {
@@ -352,67 +263,36 @@ T("event.sh carries harness session metadata through the dashboard API", async (
     assert.equal(ticket.sessionId, "session-from-harness");
     assert.equal(ticket.model, "example-model");
     assert.equal(ticket.harness, "Codex");
+    assert.equal(ticket.reasoning, "high");
+    assert.equal(ticket.usage.total, 120);
   } finally { await srv.stop(); }
 });
 
-T("jira mock provider normalizes tickets for every work type", () => {
-  const feat = JSON.parse(jira(["PAY-412"]).stdout);
-  assert.equal(feat.id, "PAY-412");
-  assert.equal(feat.type, "feature");
-  assert.equal(feat.acceptance.length, 3);
-  assert.ok(feat.url.endsWith("/browse/PAY-412"));
-  for (const [key, type] of [["SUP-1093", "bug"], ["ARCH-31", "spike"], ["OPS-58", "investigate"]]) {
-    assert.equal(JSON.parse(jira([key]).stdout).type, type, key);
-  }
-});
-
-T("jira rejects unknown keys and a rest provider without credentials", () => {
-  const unknown = jira(["NOPE-1"]);
-  assert.equal(unknown.status, 1);
-  assert.match(unknown.stderr, /Unknown issue/);
-  const rest = jira(["PAY-412"], { JIRA_PROVIDER: "rest" });
-  assert.equal(rest.status, 1);
-  for (const v of ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN"]) assert.match(rest.stderr, new RegExp(v));
-  assert.equal(jira(["PAY-412"], { JIRA_PROVIDER: "nope" }).status, 1);
-});
-
-T("jira --normalize reads a raw issue from stdin", () => {
-  const raw = JSON.parse(fs.readFileSync(FIXTURES, "utf8"))["SUP-1093"];
-  const out = JSON.parse(jira(["--normalize"], { JIRA_BASE_URL: "https://jira.example.test/" }, JSON.stringify(raw)).stdout);
-  assert.equal(out.id, "SUP-1093");
-  assert.equal(out.type, "bug");
-  assert.equal(out.source, "jira-stdin");
-  assert.equal(out.url, "https://jira.example.test/browse/SUP-1093");
-});
-
-T("jira fixtures can be swapped through JIRA_FIXTURES, which proves the provider seam", (t) => {
+T("event.sh normalizes Claude usage and effort without blocking invalid snapshots", t => {
   const ctx = mkCtx(t);
-  const f = path.join(ctx.dir, "issues.json");
-  const issue = { key: "ZZ-1", fields: { summary: "Custom", issuetype: { name: "Bug" }, labels: [], description: "Intro\nAcceptance criteria\n- first\n- second" } };
-  fs.writeFileSync(f, JSON.stringify({ "ZZ-1": issue }));
-  const r = jira(["ZZ-1"], { JIRA_FIXTURES: f, JIRA_BASE_URL: "https://jira.example.test" });
-  assert.equal(r.status, 0, r.stderr);
-  const out = JSON.parse(r.stdout);
-  assert.deepEqual([out.title, out.type, out.source], ["Custom", "bug", "jira-mock"]);
-  assert.deepEqual(out.acceptance, ["first", "second"]);
-  assert.equal(jira(["PAY-412"], { JIRA_FIXTURES: f }).status, 1);
-});
-
-T("jira does not resolve inherited object keys as issues", () => {
-  const r = jira(["constructor"]);
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /Unknown issue/);
+  Object.assign(ctx.env, { TICKET_AGENT_SESSION_ID: "claude-session", TICKET_AGENT_HARNESS: "Claude Code", CLAUDE_EFFORT: "max", TICKET_AGENT_USAGE: JSON.stringify({ input_tokens: 10, cache_read_input_tokens: 40, cache_creation_input_tokens: 50, output_tokens: 20 }) });
+  record(ctx, "DEMO-CLAUDE", "classify", "start");
+  const [event] = readEvents(ctx, "DEMO-CLAUDE");
+  assert.equal(event.reasoning, "max");
+  assert.equal(event.usage.total, 120);
+  assert.equal(event.usage.input, 100);
+  ctx.env.TICKET_AGENT_USAGE = "invalid";
+  const result = sh(ctx, EVENT, ["DEMO-CLAUDE", "implement", "start"]);
+  assert.equal(result.code, 0);
+  assert.match(result.stderr, /usage unavailable/);
+  assert.equal(readEvents(ctx, "DEMO-CLAUDE").at(-1).usage, undefined);
 });
 
 // 2. Feature happy path
-T("feature ticket goes from Jira to staging", { timeout: 120000 }, (t) => {
+T("feature ticket goes from GitHub Issues to staging", { timeout: 120000 }, (t) => {
   const ctx = mkCtx(t);
   const TICKET = "PAY-412";
   const BRANCH = "feat/PAY-412-pending-transfers";
 
-  const j = jira([TICKET]);
+  const j = issueFixture(TICKET);
   assert.equal(j.status, 0, j.stderr);
   const issue = JSON.parse(j.stdout);
+  assert.equal(issue.acceptance.length, 3);
   record(ctx, TICKET, "classify", "start", "Reading the ticket", `title=${issue.title}`, `type=${issue.type}`, `repo=${REPO}`, `url=${issue.url}`);
   record(ctx, TICKET, "classify", "ok", "Typed as feature, 3 acceptance criteria");
 
@@ -564,6 +444,44 @@ T("merge without --merge stops at ready and hands the merge to the user", (t) =>
   assert.match(events.at(-1).detail, /you merge this one/);
 });
 
+T("browser opening is cross-platform, optional, and best effort", (t) => {
+  for (const [platform, opener, args] of [
+    ["Darwin", "open", [PR_URL]],
+    ["Linux", "xdg-open", [PR_URL]],
+    ["MINGW64_NT-10.0", "cmd.exe", ["/c", "start", "", PR_URL]],
+  ]) {
+    const ctx = mkCtx(t);
+    const bin = path.join(ctx.dir, "bin");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, "uname"), `#!/usr/bin/env bash\necho '${platform}'\n`, { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, opener), '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$OPENER_LOG"\necho unwanted-output\necho unwanted-error >&2\nexit "${OPENER_EXIT:-0}"\n', { mode: 0o755 });
+    const log = path.join(ctx.dir, "opened");
+    const bashEnv = path.join(ctx.dir, "bash-env");
+    fs.writeFileSync(bashEnv, 'export PATH="$(cd "$FAKE_OPENER_BIN" && pwd):$PATH"\n');
+    for (const mode of ["opened", "disabled", "failure", "merge"]) {
+      fs.rmSync(log, { force: true });
+      writeState(ctx, { prSequence: [snap({ reviews: [review("a", "APPROVED", HEAD_A)] })], mergeSha: MERGE_SHA });
+      const r = sh(ctx, WAIT_PR, [PR_URL, ...(mode === "merge" ? ["--merge"] : [])], { env: {
+        KOUTEI_NO_BROWSER: mode === "disabled" ? "1" : "0", OPENER_EXIT: mode === "failure" ? "1" : "0",
+        BASH_ENV: fwd(bashEnv), FAKE_OPENER_BIN: fwd(bin), OPENER_LOG: fwd(log),
+      } });
+      assert.equal(r.code, 0, `${platform}/${mode}: ${r.stderr}`);
+      assert.equal(r.stdout, mode === "merge" ? `Squashed and merged pull request\n${MERGE_SHA}\n` : "");
+      assert.doesNotMatch(r.stderr, /unwanted-output|unwanted-error/);
+      if (mode === "opened" || mode === "failure") {
+        assert.ok(fs.existsSync(log), `${platform}/${mode}: ${r.stderr}`);
+        assert.deepEqual(fs.readFileSync(log, "utf8").split("\n").slice(0, -1), args);
+      } else assert.equal(fs.existsSync(log), false);
+      if (mode !== "merge") {
+        const lines = r.stderr.trim().split(/\r?\n/);
+        assert.equal(lines[1], `Ready to merge: ${PR_URL}`);
+        assert.equal(lines.length, mode === "failure" ? 3 : 2);
+        if (mode === "failure") assert.equal(lines[2], "Browser opener unavailable or failed; open the PR URL above.");
+      }
+    }
+  }
+});
+
 T("--no-approval merges on green checks alone", (t) => {
   const { r, state } = gate(t, [snap()], ["--merge", "--no-approval", "--timeout", "1"]);
   assert.equal(r.code, 0);
@@ -641,28 +559,28 @@ T("STAGING_CHECK matches a custom deploy check name", (t) => {
 });
 
 // 5. Spike and investigation
-T("spike ticket ends at a draft PR and review request", (t) => {
+T("spike ticket ends with a linked report and skips PR and review request", (t) => {
   const ctx = mkCtx(t);
-  const jr = JSON.parse(jira(["ARCH-31"]).stdout);
+  const jr = JSON.parse(issueFixture("ARCH-31").stdout);
   flow(ctx, "ARCH-31", { title: jr.title, type: jr.type, repo: REPO, url: jr.url }, [
     ["classify", "start", "Reading the ticket"], ["classify", "ok", "Typed as spike"],
     ["workspace", "start"], ["workspace", "ok", "Throwaway branch"],
     ["implement", "start"], ["implement", "ok", "Prototype answers the question"],
-    ["pr", "start"], ["pr", "ok", "Draft PR with findings"],
-    ["ask", "ok", "Review requested"],
-    ["done", "ok", "Findings delivered"],
   ]);
+  record(ctx, "ARCH-31", "done", "ok", "Findings delivered", "link=/reports/ARCH-31.html");
   const [tk] = fold(readEvents(ctx, "ARCH-31"));
   assert.equal(tk.type, "spike");
   assert.deepEqual(tk.path, PATHS.spike);
   assert.deepEqual(Object.keys(tk.stages), PATHS.spike);
   assert.equal(tk.done, true);
   assert.equal(tk.stagingUrl, "");
+  assert.equal(tk.stages.done.link, "/reports/ARCH-31.html");
+  assert.equal(tk.pr, "");
 });
 
 T("investigation ticket skips workspace and PR and ends with a report", (t) => {
   const ctx = mkCtx(t);
-  const jr = JSON.parse(jira(["OPS-58"]).stdout);
+  const jr = JSON.parse(issueFixture("OPS-58").stdout);
   flow(ctx, "OPS-58", { title: jr.title, type: jr.type, repo: REPO, url: jr.url }, [
     ["classify", "start"], ["classify", "ok", "Typed as investigation"],
     ["implement", "start", "Reading logs"], ["implement", "ok", "Root cause found"],

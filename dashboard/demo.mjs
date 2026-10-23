@@ -3,7 +3,7 @@
 // state is { events: demoEvents(now), step: 0 } and is mutated: the event is appended, and the ticket is reset after "done".
 
 const MIN = 60000;
-const JIRA = "https://jira.acme.test/browse/";
+const ISSUES = "https://github.com/acme/app/issues/";
 const PR = (repo, n) => `https://github.acme.test/${repo}/pull/${n}`;
 const JENKINS = (job, n) => `https://jenkins.acme.test/job/${job}/job/master/${n}/`;
 
@@ -15,7 +15,7 @@ function ticket(key, meta, steps, now) {
     stage,
     status,
     ...(detail ? { detail } : {}),
-    ...(i === 0 ? { title: meta.title, type: meta.type, repo: meta.repo, url: JIRA + key } : {}),
+    ...(i === 0 ? { title: meta.title, type: meta.type, repo: meta.repo, url: ISSUES + key.replace(/\D/g, "") } : {}),
     ...extra,
   }));
 }
@@ -80,10 +80,7 @@ export function demoEvents(now = Date.now()) {
     ...workspace(497, "arch-31-sse-spike"),
     [494, "implement", "start", "Prototyping an SSE endpoint"],
     [420, "implement", "ok", "Prototype and load numbers collected"],
-    [419, "pr", "start", "Opening draft PR with findings"],
-    [415, "pr", "ok", "Draft PR #422 opened", { pr: PR(app, 422) }],
-    [414, "ask", "ok", "Findings posted to #code-review"],
-    [300, "done", "ok", "Spike findings delivered"],
+    [300, "done", "ok", "Offline HTML report delivered; throwaway worktree removed"],
   ], now));
 
   ev.push(...ticket("OPS-58", { title: "Why did checkout latency double since Tuesday?", type: "investigate", repo: web }, [

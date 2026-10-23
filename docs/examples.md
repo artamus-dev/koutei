@@ -28,9 +28,9 @@ Acceptance criteria:
 
 What happens:
 
-1. **Classify**: feature, user-visible. The agent restates the three criteria as a checklist.
+1. **Classify**: feature. `UI work: yes — adds a Pending chip, transfer detail screen and empty-state copy`. The agent restates the three criteria as a checklist and records that detail in `classify ok`, with `data={"ui":true,"uiReason":"Adds a Pending chip, transfer detail screen and empty-state copy"}`. The dashboard shows the classification detail.
 2. **Workspace**: `git worktree add ../app-PAY-412 -b feat/PAY-412-pending-transfers origin/master`.
-3. **Implement**: tests first for the sorting and the empty state (`tdd` skill), then the UI. Typecheck and focused tests along the way, the full suite at the end. Commits such as `feat(dashboard): show pending transfers first`.
+3. **Implement**: invoke `impeccable` before building the interface; tests first for the sorting and the empty state (`tdd` skill), then the UI. If impeccable is unavailable, tell the user to run `bash <kit>/install.sh` and install the external skill if still missing, record the fallback, and continue without it. Typecheck and focused tests along the way, the full suite at the end. Commits such as `feat(dashboard): show pending transfers first`.
 4. **Cross-review**: `crossreview.sh master`. Round 1 returns:
 
    ```json
@@ -44,10 +44,14 @@ What happens:
 6. **PR**: a draft with the `pr` template. The Summary is a component diff (`<Dashboard>` gains `<PendingSection>`), Evidence holds before/after screenshots, Merge Danger is two-way door / layout. Footer:
 
    ```text
-   Ticket: PAY-412 https://jira.example.com/browse/PAY-412
+   Ticket: PAY-412 https://github.com/acme/app/issues/412
    Media: required
    Cross-review: pass after 2 rounds, 1 P2 fixed
+   UI work: yes — adds a Pending chip, transfer detail screen and empty-state copy
+   UI guidance: impeccable guided the UI
    ```
+
+   For the unavailable-skill fallback, use `UI guidance: impeccable unavailable; continued without it` instead.
 
 7. **Stops for you**: "Attach `.git/worktrees/app-PAY-412/evidence/pending-1.png`, `pending-2.mp4` and `empty.png` to PR #418, then say 'attached'." You drag them in and reply.
 8. **Ready + Slack**: `gh pr ready`, then posts to `#code-review`:
@@ -78,6 +82,7 @@ Limit to 10 requests/minute per API key, return 429 with Retry-After.
 
 Same flow as above, with these differences:
 
+- Classification: `UI work: no — changes API rate limits and response headers only`. Record it as the `classify ok` detail with `data={"ui":false,"uiReason":"Changes API rate limits and response headers only"}`. Never invoke impeccable; implementation follows the existing backend flow. The PR repeats the UI decision and reason without a UI guidance line.
 - Evidence is test output, not screenshots: the new integration test's run showing 10 accepted, the 11th rejected with `429` and a `Retry-After` header. The PR says `Media: not required`, so it is marked ready straight away with no stop for attachments.
 - The Merge Danger section calls out blast radius `api-consumers`: clients that exceed the limit start receiving 429s.
 - Services such as Redis come from the repo's `docker compose` file during tests and are stopped afterwards.
@@ -117,11 +122,17 @@ What happens:
 
 1. **Branch**: `spike/ARCH-31-sse-balances` in its own worktree.
 2. **Throwaway prototype**: a minimal SSE endpoint and client subscription, enough to measure reconnect behavior and how many connections one instance holds. No polish, no coverage target, no cross-review.
-3. **Draft PR** titled `spike(ARCH-31): SSE for live balances`. It is never merged. The body answers the question:
+3. **Report** at `~/.koutei/reports/ARCH-31.html`, generated with `report.mjs ARCH-31 < findings.json`. The JSON has six text fields (`question`, `answer`, `evidence`, `options`, `recommendation`, `followups`). The standalone HTML opens offline; ask for Markdown to get `ARCH-31.md` with the same findings. The report includes:
 
    ```markdown
+   ## Question
+   Can SSE replace balance polling?
+
    ## Answer
    Feasible. Main risk is the load balancer's 60s idle timeout.
+
+   ## Evidence
+   Local prototype held 100 fake connections and reconnected after interruption.
 
    ## Options
    | Option | Effort | Tradeoff |
@@ -138,7 +149,7 @@ What happens:
    - Raise LB idle timeout to 120s (acceptance criteria: ...)
    ```
 
-4. **Slack**: "Spike findings ready: ARCH-31 <PR url>". Then it stops: no merge, no staging. Close the PR or keep it for reference; paste a follow-up ticket back into `/ticket` to build it for real.
+4. **Deliver**: open the report offline, check all six sections, and give the user its absolute path. Record `event.sh ARCH-31 done ok "Spike report delivered" link=/reports/ARCH-31.html`; the dashboard receipt links the report and tracker sync marks Done. Stop prototype services, return to the original checkout, and remove the verified throwaway worktree and local branch. Nothing is pushed; no PR, review request, merge, or staging step runs. Report any tracker or cleanup failure. Paste a follow-up ticket back into `/ticket` to build it for real.
 
 ## Investigation
 

@@ -12,10 +12,12 @@ dir=${KOUTEI_HOME:-$HOME/.koutei}/events
 mkdir -p "$dir" || exit 0
 
 here=$(cd "$(dirname "$0")" && pwd)
-node - "$dir" "$here/jira.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
-const fs = require("fs"), path = require("path");
-const { pathToFileURL } = require("url");
-const [dir, jira, ticket, stage, status, ...rest] = process.argv.slice(2);
+# Git Bash must preserve dashboard-relative links when launching Windows Node.
+MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:-};link=" node --input-type=module - "$dir" "$here/usage.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+const [dir, usageModule, ticket, stage, status, ...rest] = process.argv.slice(2);
 const e = { ts: new Date().toISOString(), ticket, stage, status };
 const sessionId = process.env.TICKET_AGENT_SESSION_ID || process.env.CODEX_SESSION_ID;
 if (sessionId) e.sessionId = sessionId;
@@ -30,35 +32,16 @@ for (const arg of rest) {
     try { e.data = JSON.parse(v.startsWith("@") ? fs.readFileSync(v.slice(1), "utf8") : v); } catch {}
   } else e[k] = v;
 }
-const file = path.join(dir, ticket.replace(/[^A-Za-z0-9._-]/g, "_") + ".jsonl");
-let recorded = false;
-function record() {
-  fs.appendFileSync(file, JSON.stringify(e) + "\n");
-  recorded = true;
+const reasoning = process.env.TICKET_AGENT_REASONING || (/claude/i.test(e.harness || "") ? process.env.CLAUDE_EFFORT || process.env.CLAUDE_CODE_EFFORT_LEVEL : "");
+if (reasoning?.trim()) e.reasoning = reasoning.trim();
+if (process.env.TICKET_AGENT_USAGE) {
+  try {
+    if (!e.sessionId) throw new Error("Usage requires the original session ID");
+    const { normalizeUsage } = await import(pathToFileURL(usageModule).href);
+    e.usage = normalizeUsage(JSON.parse(process.env.TICKET_AGENT_USAGE), e.harness);
+  } catch (error) { console.error(`event.sh: usage unavailable: ${error.message}`); }
 }
-if (process.env.JIRA_PROVIDER && process.env.JIRA_PROVIDER !== "mock") {
-  import(pathToFileURL(jira).href)
-    .then(async ({ syncEvent }) => {
-      const lock = file + ".jira-lock";
-      const deadline = Date.now() + 60000;
-      while (true) {
-        try { fs.mkdirSync(lock); break; }
-        catch (err) {
-          if (err.code !== "EEXIST") throw err;
-          if (Date.now() >= deadline) throw new Error(`Jira sync lock busy: ${lock}. If no sync process is running, remove this directory and retry.`);
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-      }
-      try {
-        record();
-        await syncEvent(e, fs.readFileSync(file, "utf8").trim().split("\n").map(JSON.parse));
-      }
-      finally { fs.rmdirSync(lock); }
-    })
-    .catch((err) => {
-      if (!recorded) record();
-      console.error(`event.sh: Jira sync failed for ${ticket} (${stage} ${status}): ${err.message} Retry the same event after fixing Jira access/configuration.`);
-    });
-} else record();
+const file = path.join(dir, ticket.replace(/[^A-Za-z0-9._-]/g, "_") + ".jsonl");
+fs.appendFileSync(file, JSON.stringify(e) + "\n");
 JS
 exit 0

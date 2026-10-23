@@ -9,16 +9,26 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fwd = (p) => p.replaceAll(path.sep, "/");
 const LEGACY = ".ticket-to-" + "ship";
-const bash = ["bash", "C:/Program Files/Git/bin/bash.exe"].find((b) => spawnSync(b, ["-c", "true"]).status === 0);
+const bash = (process.platform === "win32" ? ["C:/Program Files/Git/bin/bash.exe", "bash"] : ["bash"]).find((b) => spawnSync(b, ["-c", "true"]).status === 0);
 
 function run(t, { gitconfig = "" } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "koutei-install-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   const home = path.join(dir, "home");
   fs.mkdirSync(home);
+  // Legacy installer tests stay offline; setup behavior has its own isolated suite.
+  const claude = path.join(home, ".claude"), codex = path.join(home, ".codex");
+  for (const agent of [claude, codex]) for (const skill of ["pr", "tdd", "playwright-cli", "impeccable"]) {
+    fs.mkdirSync(path.join(agent, "skills", skill), { recursive: true });
+    fs.writeFileSync(path.join(agent, "skills", skill, "SKILL.md"), "fixture");
+  }
+  const bin = path.join(dir, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "codex"), '#!/bin/sh\necho \'[{"name":"unrelated"}]\'\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "codex.cmd"), '@echo [{"name":"unrelated"}]\r\n');
   const cfg = path.join(dir, "gitconfig");
   fs.writeFileSync(cfg, gitconfig.replaceAll("$DIR", fwd(dir)));
-  const env = { ...process.env, HOME: fwd(home), USERPROFILE: home, GIT_CONFIG_GLOBAL: fwd(cfg), GIT_CONFIG_NOSYSTEM: "1", XDG_CONFIG_HOME: fwd(path.join(home, ".config")) };
+  const env = { ...process.env, HOME: fwd(home), USERPROFILE: home, CLAUDE_CONFIG_DIR: fwd(claude), CODEX_HOME: fwd(codex), PATH: bin + path.delimiter + process.env.PATH, GIT_CONFIG_GLOBAL: fwd(cfg), GIT_CONFIG_NOSYSTEM: "1", XDG_CONFIG_HOME: fwd(path.join(home, ".config")) };
   delete env.KOUTEI_HOME;
   const install = () => spawnSync(bash, [fwd(path.join(ROOT, "install.sh"))], { env, encoding: "utf8" });
   return { dir, home, cfg, install };

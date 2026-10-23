@@ -1,0 +1,64 @@
+{
+  "PAY-412": {
+    "id": "PAY-412",
+    "title": "Show pending transfers on the dashboard",
+    "type": "feature",
+    "url": "https://github.com/acme/app/issues/1",
+    "description": "Customers cannot see transfers that are still in flight. Surface them on the dashboard so they know where their money is.\nAcceptance criteria\n- Pending transfers appear above settled ones with a \"Pending\" chip\n- Tapping a pending transfer opens its detail screen\n- Empty state \"No pending transfers\" when there are none\n",
+    "acceptance": [
+      "Pending transfers appear above settled ones with a \"Pending\" chip",
+      "Tapping a pending transfer opens its detail screen",
+      "Empty state \"No pending transfers\" when there are none"
+    ]
+  },
+  "SUP-1093": {
+    "id": "SUP-1093",
+    "title": "Monthly total is off by a cent for some users",
+    "type": "bug",
+    "url": "https://github.com/acme/app/issues/2",
+    "description": "Steps to reproduce\n- Record three expenses of 33.33 in the same month\n- Open the monthly summary\nExpected 99.99, shown 100.00. Each amount is rounded before summing instead of after.\nAcceptance criteria\n- Total for 3 x 33.33 shows 99.99\n- Export and widget totals match\n",
+    "acceptance": [
+      "Total for 3 x 33.33 shows 99.99",
+      "Export and widget totals match"
+    ]
+  },
+  "ARCH-31": {
+    "id": "ARCH-31",
+    "title": "Can we replace balance polling with server-sent events?",
+    "type": "spike",
+    "url": "https://github.com/acme/app/issues/3",
+    "description": "The app polls the balance endpoint every 10 seconds. Find out whether server-sent events are a viable replacement behind our current load balancer.\nTime-box: 2 days. Output is a short written recommendation, not production code.\n",
+    "acceptance": []
+  },
+  "OPS-58": {
+    "id": "OPS-58",
+    "title": "Why did checkout latency double since Tuesday?",
+    "type": "investigate",
+    "url": "https://github.com/acme/app/issues/4",
+    "description": "p95 checkout latency went from about 400 ms to about 800 ms on Tuesday afternoon. No deploy is obviously correlated. Find the cause.\n",
+    "acceptance": []
+  },
+  "API-77": {
+    "id": "API-77",
+    "title": "Rate-limit POST /v1/exports",
+    "type": "feature",
+    "url": "https://github.com/acme/app/issues/5",
+    "description": "Large exports are queued without any limit and a single account can starve the worker pool. Add a per-account rate limit.\nAcceptance criteria\n- More than 5 export requests per minute per account returns 429\n- The 429 response includes a Retry-After header\n- Existing exports in the queue are not affected\n",
+    "acceptance": [
+      "More than 5 export requests per minute per account returns 429",
+      "The 429 response includes a Retry-After header",
+      "Existing exports in the queue are not affected"
+    ]
+  },
+  "DATA-12": {
+    "id": "DATA-12",
+    "title": "Nightly ledger reconciliation report",
+    "type": "feature",
+    "url": "https://github.com/acme/app/issues/6",
+    "description": "Finance wants a nightly report comparing the ledger against the payment processor.\n\nAcceptance criteria:\n- Report lands in #finance by 07:00\n- Mismatches over 0.01 are listed",
+    "acceptance": [
+      "Report lands in #finance by 07:00",
+      "Mismatches over 0.01 are listed"
+    ]
+  }
+}
