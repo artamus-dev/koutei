@@ -1,0 +1,8 @@
+.impeccable/review/
+.impeccable/*.log
+.impeccable/answer.log
+node_modules/
+.impeccable/brief-body.md
+.impeccable/direction-payload.json
+.impeccable/questions/
+.playwright-cli/

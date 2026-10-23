@@ -1,0 +1,51 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+Zero-dependency: one static page (vanilla HTML, CSS, JS) served by a small Node standard-library server with live updates over Server-Sent Events. Nothing to `npm install`.
+
+## Users
+
+One developer running ticket-to-ship on their own Mac. They paste tickets into Claude Code or Codex and let the agent take each one from implementation to merge and staging. The dashboard sits in a browser tab beside the agent so they can see, at a glance, where every ticket is and whether anything is waiting on them.
+
+## Product Purpose
+
+ticket-to-ship is a set of agent skills and bash scripts that turn a pasted ticket into a merged, staging-deployed change: worktree, implementation, Codex cross-review (OCR + CodeRabbit), evidence capture, PR written with the `pr` skill, Slack review request, gated squash-merge, staging check, and GitHub pre-releases. The dashboard shows the roadmap of stages and each ticket's position on it, with the detail behind each stage.
+
+Success: the user never has to ask the agent "where is PAY-412?" and immediately spots tickets blocked on them (media to attach, approval needed, failed check, reviewer unavailable).
+
+## Positioning
+
+Built around this exact pipeline. It knows the stages, gates and exit codes of the kit's own scripts, so it can say *why* a ticket is stuck (Codex usage limit, stale approval, missing deploy check), not just that it is.
+
+## Operating Context
+
+- Runs on macOS with Docker available; served on localhost only, no auth, no hosting.
+- Tickets come from Jira, Linear or GitHub issues and are pasted into the agent.
+- Four work types with different paths: feature and bug (full pipeline), spike (stops at a draft PR, never merged), investigation (read-only report, no branch).
+- CI is self-hosted Jenkins reporting through GitHub Checks; no GitHub Actions.
+- Agent-agnostic: Claude Code or Codex, no dependency on T3 Code.
+
+## Capabilities and Constraints
+
+- Data source: the workflow appends JSON-line events (ticket, stage, status, detail, links) to `~/.ticket-to-ship/events/`. The dashboard reads only those; it does not call git or GitHub.
+- Stages: classify, workspace, implement, cross-review, evidence, PR, review request, merge, staging. Spikes end at PR; investigations go classify then report.
+- Script outcomes to surface: crossreview pass/fix/incomplete with P1/P2 findings, wait-pr ready/needs-work/timeout with ci, review (approved, stale, changes, none) and mergeable state, wait-staging deployed/failed/missing.
+- Read-only: the dashboard never triggers actions on PRs, merges or releases.
+
+## Evidence on Hand
+
+No real ticket history yet. Any sample data must be clearly fake.
+
+## Product Principles
+
+1. Show what needs the human first; everything else is ambient.
+2. Every status explains itself: the reason, the timestamp, and the link to the PR, Jenkins build or review artifact.
+3. Lightweight beats complete: no build step, no dependencies, instant load.
+4. The pipeline's real stages and gates are the vocabulary; no generic project-management abstractions.

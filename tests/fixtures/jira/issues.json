@@ -1,0 +1,220 @@
+{
+  "PAY-412": {
+    "id": "10412",
+    "key": "PAY-412",
+    "self": "https://acme.atlassian.net/rest/api/3/issue/10412",
+    "fields": {
+      "summary": "Show pending transfers on the dashboard",
+      "issuetype": { "name": "Story" },
+      "labels": ["dashboard", "payments"],
+      "priority": { "name": "Medium" },
+      "status": { "name": "To Do" },
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "Customers cannot see transfers that are still in flight. Surface them on the dashboard so they know where their money is." }
+            ]
+          },
+          {
+            "type": "heading",
+            "attrs": { "level": 2 },
+            "content": [{ "type": "text", "text": "Acceptance criteria" }]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Pending transfers appear above settled ones with a \"Pending\" chip" }] }]
+              },
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Tapping a pending transfer opens its detail screen" }] }]
+              },
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Empty state \"No pending transfers\" when there are none" }] }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "SUP-1093": {
+    "id": "11093",
+    "key": "SUP-1093",
+    "self": "https://acme.atlassian.net/rest/api/3/issue/11093",
+    "fields": {
+      "summary": "Monthly total is off by a cent for some users",
+      "issuetype": { "name": "Bug" },
+      "labels": ["rounding", "support-escalation"],
+      "priority": { "name": "High" },
+      "status": { "name": "In Progress" },
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": { "level": 3 },
+            "content": [{ "type": "text", "text": "Steps to reproduce" }]
+          },
+          {
+            "type": "orderedList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Record three expenses of 33.33 in the same month" }] }]
+              },
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Open the monthly summary" }] }]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "Expected 99.99, shown 100.00. Each amount is rounded before summing instead of after." }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [{ "type": "text", "text": "Acceptance criteria", "marks": [{ "type": "strong" }] }]
+          },
+          {
+            "type": "orderedList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Total for 3 x 33.33 shows 99.99" }] }]
+              },
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Export and widget totals match" }] }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "ARCH-31": {
+    "id": "10031",
+    "key": "ARCH-31",
+    "self": "https://acme.atlassian.net/rest/api/3/issue/10031",
+    "fields": {
+      "summary": "Can we replace balance polling with server-sent events?",
+      "issuetype": { "name": "Task" },
+      "labels": ["spike"],
+      "priority": { "name": "Low" },
+      "status": { "name": "To Do" },
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "The app polls the balance endpoint every 10 seconds. Find out whether server-sent events are a viable replacement behind our current load balancer." }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "Time-box: 2 days. Output is a short written recommendation, not production code." }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "OPS-58": {
+    "id": "10058",
+    "key": "OPS-58",
+    "self": "https://acme.atlassian.net/rest/api/3/issue/10058",
+    "fields": {
+      "summary": "Why did checkout latency double since Tuesday?",
+      "issuetype": { "name": "Task" },
+      "labels": ["investigation", "checkout"],
+      "priority": { "name": "High" },
+      "status": { "name": "To Do" },
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "p95 checkout latency went from about 400 ms to about 800 ms on Tuesday afternoon. No deploy is obviously correlated. Find the cause." }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "API-77": {
+    "id": "10077",
+    "key": "API-77",
+    "self": "https://acme.atlassian.net/rest/api/3/issue/10077",
+    "fields": {
+      "summary": "Rate-limit POST /v1/exports",
+      "issuetype": { "name": "Story" },
+      "labels": ["api"],
+      "priority": { "name": "Medium" },
+      "status": { "name": "To Do" },
+      "description": {
+        "version": 1,
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "content": [
+              { "type": "text", "text": "Large exports are queued without any limit and a single account can starve the worker pool. Add a per-account rate limit." }
+            ]
+          },
+          {
+            "type": "heading",
+            "attrs": { "level": 2 },
+            "content": [{ "type": "text", "text": "Acceptance criteria" }]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "More than 5 export requests per minute per account returns 429" }] }]
+              },
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "The 429 response includes a Retry-After header" }] }]
+              },
+              {
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Existing exports in the queue are not affected" }] }]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "DATA-12": {
+    "id": "10012",
+    "key": "DATA-12",
+    "self": "https://acme.atlassian.net/rest/api/3/issue/10012",
+    "fields": {
+      "summary": "Nightly ledger reconciliation report",
+      "issuetype": { "name": "Story" },
+      "labels": ["finance"],
+      "priority": { "name": "Medium" },
+      "status": { "name": "To Do" },
+      "description": "Finance wants a nightly report comparing the ledger against the payment processor.\n\nAcceptance criteria:\n- Report lands in #finance by 07:00\n- Mismatches over 0.01 are listed"
+    }
+  }
+}

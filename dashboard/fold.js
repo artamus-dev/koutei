@@ -1,0 +1,121 @@
+// Folds the workflow's JSON-line events into per-ticket state. Pure: shared by the browser, server and tests.
+
+export const STAGES = ["classify", "workspace", "implement", "review", "evidence", "pr", "ask", "merge", "staging", "done"];
+
+export const STAGE_LABELS = {
+  classify: "Classify",
+  workspace: "Workspace",
+  implement: "Implement",
+  review: "Cross-review",
+  evidence: "Evidence",
+  pr: "Pull request",
+  ask: "Review request",
+  merge: "Merge",
+  staging: "Staging",
+  done: "Done",
+};
+
+export const STAGE_GATES = {
+  classify: "Ticket read from Jira and typed as feature, bug, spike or investigation; acceptance criteria restated.",
+  workspace: "New git worktree and branch from the base. Investigations stay read-only in the current checkout.",
+  implement: "Code and tests. Bugs start with a failing regression test. Investigations gather evidence here.",
+  review: "crossreview.sh: OCR and CodeRabbit on the host, Codex verifies read-only. Pass required, at most 3 rounds.",
+  evidence: "Screenshots or video per acceptance criterion with fake data. Skipped when nothing user-visible changed.",
+  pr: "Draft PR with the pr skill template. Stays draft until required media is attached.",
+  ask: "Review request posted to Slack. Spikes stop here.",
+  merge: "wait-pr.sh: all checks green, not draft, no conflict, current head approved. Then squash-merge and delete the branch.",
+  staging: "wait-staging.sh: the Jenkins deploy check on the merge commit completes.",
+  done: "Shipped to staging, spike findings delivered, or investigation report written.",
+};
+
+export const TYPES = ["feature", "bug", "spike", "investigate"];
+
+export const PATHS = {
+  feature: STAGES,
+  bug: STAGES,
+  spike: ["classify", "workspace", "implement", "pr", "ask", "done"],
+  investigate: ["classify", "implement", "done"],
+};
+
+// start: agent working · wait: external system · needs: human · ok: passed · fail: failed, agent retrying · skip
+export const STATUSES = ["start", "wait", "needs", "ok", "fail", "skip"];
+
+export function stageLabel(stage, type) {
+  return type === "investigate" && stage === "implement" ? "Investigate" : STAGE_LABELS[stage] || stage;
+}
+
+const META = ["title", "type", "repo", "url", "pr", "branch"];
+
+export function fold(events) {
+  const byTicket = new Map();
+  const sorted = events
+    .filter((e) => e && e.ticket && e.stage && e.status && !Number.isNaN(Date.parse(e.ts)))
+    .sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+
+  for (const e of sorted) {
+    let t = byTicket.get(e.ticket);
+    if (!t) {
+      t = { id: e.ticket, title: "", type: "feature", repo: "", url: "", pr: "", branch: "", stages: {}, events: [], created: e.ts };
+      byTicket.set(e.ticket, t);
+    }
+    for (const k of META) if (e[k]) t[k] = e[k];
+    t.events.push(e);
+
+    // Starting a later stage closes every open earlier one.
+    for (const s of Object.values(t.stages)) if (!s.end && s.key !== e.stage) s.end = e.ts;
+
+    let s = t.stages[e.stage];
+    if (!s) s = t.stages[e.stage] = { key: e.stage, start: e.ts, end: null, status: e.status, detail: "", link: "", data: null, events: [] };
+    s.status = e.status;
+    s.end = e.status === "ok" || e.status === "skip" ? e.ts : null;
+    if (e.detail) s.detail = e.detail;
+    if (e.link) s.link = e.link;
+    if (e.data) s.data = e.data;
+    s.events.push(e);
+
+    t.stage = e.stage;
+    t.status = e.status;
+    t.detail = e.detail || "";
+    t.updated = e.ts;
+  }
+
+  return [...byTicket.values()].map((t) => {
+    if (!TYPES.includes(t.type)) t.type = "feature";
+    const cur = t.stages[t.stage];
+    return {
+      ...t,
+      path: PATHS[t.type],
+      stageStart: cur.start,
+      done: t.stage === "done" && t.status === "ok",
+      needsYou: t.status === "needs",
+      findings: t.stages.review?.data?.findings || [],
+      prState: t.stages.merge?.data || null,
+      stagingUrl: t.stages.staging?.status === "ok" ? t.stages.staging.link : "",
+    };
+  });
+}
+
+// How long the ticket has sat at its current stage, coloured like a kitchen display.
+export function timerLevel(ticket, now = Date.now()) {
+  if (ticket.done || ticket.status === "ok" || ticket.status === "skip") return "idle";
+  const mins = (now - Date.parse(ticket.stageStart)) / 60000;
+  const [fresh, aging] = ticket.status === "needs" ? [15, 60] : [30, 120];
+  return mins < fresh ? "fresh" : mins < aging ? "aging" : "late";
+}
+
+export function elapsed(stage, now = Date.now()) {
+  return (stage.end ? Date.parse(stage.end) : now) - Date.parse(stage.start);
+}
+
+export function leadTime(ticket, now = Date.now()) {
+  return (ticket.done ? Date.parse(ticket.updated) : now) - Date.parse(ticket.created);
+}
+
+export function fmtDur(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 1) return "<1m";
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${String(m % 60).padStart(2, "0")}m`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+}

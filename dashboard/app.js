@@ -1,0 +1,754 @@
+import { STAGES, STAGE_LABELS, STAGE_GATES, PATHS, TYPES, stageLabel, fold, timerLevel, elapsed, leadTime, fmtDur } from "./fold.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Ticket titles and details are untrusted: every node is built with createElement/textContent, never innerHTML.
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "dataset") Object.assign(el.dataset, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c);
+  return el;
+}
+
+/* Icons: 16px grid, 1.5 stroke, round caps */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const circle = (cx, cy, r) => ["circle", { cx, cy, r }];
+const path = (d) => ["path", { d }];
+const ICONS = {
+  check: [path("M3.5 8.5l3 3 6-7")],
+  x: [path("M4 4l8 8M12 4l-8 8")],
+  close: [path("M4 4l8 8M12 4l-8 8")],
+  minus: [path("M4 8h8")],
+  clock: [circle(8, 8, 6), path("M8 4.5V8l2.5 1.5")],
+  alert: [path("M8 2.2l6.3 11.3H1.7z"), path("M8 6.5v3"), path("M8 11.6v.01")],
+  "external-link": [path("M9 2.5h4.5V7"), path("M13.5 2.5L7.5 8.5"), path("M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3")],
+  search: [circle(7, 7, 4.5), path("M10.4 10.4L14 14")],
+  help: [circle(8, 8, 6), path("M6.2 6.4a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3"), path("M8 11.6v.01")],
+  "git-pull-request": [circle(4, 3.5, 1.5), circle(4, 12.5, 1.5), circle(12, 12.5, 1.5), path("M4 5v6"), path("M12 11V6.5a2 2 0 0 0-2-2H8.5"), path("M10 2.8L8.3 4.5 10 6.2")],
+  branch: [circle(4, 3.5, 1.5), circle(4, 12.5, 1.5), circle(12, 5.5, 1.5), path("M4 5v6"), path("M12 7a3.5 3.5 0 0 1-3.5 3.5H8A4 4 0 0 0 4 11")],
+  "arrow-down": [path("M8 3v10"), path("M4 9l4 4 4-4")],
+  pending: [circle(8, 8, 2.5)],
+};
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+function icon(name, cls = "") {
+  const svg = svgEl("svg", {
+    viewBox: "0 0 16 16", width: 16, height: 16, fill: "none", stroke: "currentColor", "stroke-width": 1.5,
+    "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false", class: `icon ${cls}`.trim(),
+  });
+  for (const [tag, attrs] of ICONS[name]) svg.append(svgEl(tag, attrs));
+  return svg;
+}
+
+/* Vocabulary */
+const TYPE_NAME = { feature: "Feature", bug: "Bug", spike: "Spike", investigate: "Investigation" };
+const STATUS_WORD = { start: "Working", wait: "Waiting", needs: "Needs you", ok: "Passed", fail: "Retrying", skip: "Skipped" };
+const STATUS_RANK = { needs: 0, fail: 1, wait: 2, start: 3, ok: 4, skip: 5 };
+const STATUS_ICON = { wait: "clock", needs: "alert", ok: "check", fail: "x", skip: "minus" };
+
+const isDone = (t) => t.stage === "done" && t.status === "ok";
+const statusWord = (t) => (isDone(t) ? "Done" : STATUS_WORD[t.status] || t.status);
+const stationOf = (t) => stageLabel(t.stage, t.type);
+
+function statusIcon(status) {
+  if (status === "start") return h("span", { class: "dot work", "aria-hidden": "true" });
+  return icon(STATUS_ICON[status] || "minus", `ic-${status}`);
+}
+
+/* Safe links: only http(s) becomes an href */
+const SAFE_URL = /^https?:\/\//i;
+function linkText(url) {
+  const pr = url.match(/github[^/]*\/([^/]+\/[^/]+)\/pull\/(\d+)/);
+  if (pr) return `${pr[1]} #${pr[2]}`;
+  const jk = url.match(/\/job\/([^/]+)\/(?:job\/[^/]+\/)?(\d+)\/?$/);
+  if (jk) return `Jenkins ${jk[1]} #${jk[2]}`;
+  try { return new URL(url).hostname; } catch { return url; }
+}
+function sourceName(url) {
+  try {
+    const host = new URL(url).hostname;
+    if (/jira|atlassian/i.test(host)) return "Jira";
+    if (/linear/i.test(host)) return "Linear";
+    if (/github/i.test(host)) return "GitHub issue";
+    return host;
+  } catch { return "Ticket"; }
+}
+function extLink(href, text, iconName = "external-link") {
+  const label = text || linkText(String(href));
+  if (!SAFE_URL.test(String(href))) return h("span", { class: "mono" }, label);
+  return h("a", { class: "ext", href, target: "_blank", rel: "noopener noreferrer" }, label, icon(iconName), h("span", { class: "sr-only" }, " (opens in a new tab)"));
+}
+
+/* Time */
+const fmtOpened = (ts) => new Date(ts).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const fmtClock = (ts) => new Date(ts).toLocaleTimeString("en-GB", { hourCycle: "h23" });
+const stageAge = (t, now) => now - Date.parse(t.stageStart);
+function ago(t, now) {
+  const ms = now - Date.parse(t.updated);
+  return ms < 60000 ? "just now" : `${fmtDur(ms)} ago`;
+}
+
+// [text, level] for each live-updating element kind
+function timerFor(kind, t, now, stageKey) {
+  if (kind === "chip") return isDone(t) ? [fmtDur(leadTime(t, now)), "idle"] : [fmtDur(stageAge(t, now)), timerLevel(t, now)];
+  if (kind === "station") return isDone(t) ? ["–", "idle"] : [fmtDur(stageAge(t, now)), timerLevel(t, now)];
+  if (kind === "lead") return [fmtDur(leadTime(t, now)), "idle"];
+  if (kind === "updated") return [ago(t, now), "idle"];
+  const s = t.stages[stageKey];
+  return [s ? fmtDur(elapsed(s, now)) : "", "idle"];
+}
+function timerEl(kind, t, { cls = "timer", stageKey, title } = {}) {
+  const [text, level] = timerFor(kind, t, Date.now(), stageKey);
+  return h("span", { class: cls, title, "data-level": level, dataset: { timer: kind, id: t.id, ...(stageKey ? { stage: stageKey } : {}) } }, text);
+}
+function refreshTimers() {
+  const now = Date.now();
+  for (const el of document.querySelectorAll("[data-timer]")) {
+    const t = state.byId.get(el.dataset.id);
+    if (!t) continue;
+    const [text, level] = timerFor(el.dataset.timer, t, now, el.dataset.stage);
+    if (el.textContent !== text) el.textContent = text;
+    if (el.dataset.level !== undefined && el.dataset.level !== level) el.dataset.level = level;
+  }
+}
+
+/* State */
+const state = {
+  loaded: false, error: false, demo: false, home: "", tickets: [], byId: new Map(), live: null,
+  q: "", status: "all", type: "all", repo: "all", station: "", view: "rail",
+  sort: { key: "", dir: "asc" }, selected: "", showAllDone: false, logOpen: false,
+};
+let trigger = null; // { id, scope } of the element that opened the receipt
+let receiptSig = "";
+
+function matches(t, skipStatus = false) {
+  if (state.type !== "all" && t.type !== state.type) return false;
+  if (state.repo !== "all" && t.repo !== state.repo) return false;
+  if (state.station && t.stage !== state.station) return false;
+  if (state.q && !`${t.id} ${t.title} ${t.repo} ${t.detail} ${t.branch}`.toLowerCase().includes(state.q.toLowerCase())) return false;
+  if (skipStatus) return true;
+  if (state.status === "needs") return t.needsYou;
+  if (state.status === "active") return !isDone(t);
+  if (state.status === "done") return isDone(t);
+  return true;
+}
+
+/* Data */
+let inflight = false;
+let again = false;
+async function load() {
+  if (inflight) { again = true; return; }
+  inflight = true;
+  try {
+    const res = await fetch("/api/events", { cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    state.demo = !!data.demo;
+    state.home = String(data.home || "");
+    ingest(Array.isArray(data.events) ? data.events : []);
+  } catch {
+    state.error = true;
+    render();
+  } finally {
+    inflight = false;
+    if (again) { again = false; load(); }
+  }
+}
+
+function ingest(events) {
+  const next = fold(events);
+  const prev = state.byId;
+  const moved = new Map();
+  const changed = new Set();
+  const added = new Set();
+  if (state.loaded) {
+    for (const t of next) {
+      const p = prev.get(t.id);
+      if (!p) added.add(t.id);
+      else if (p.stage !== t.stage) { moved.set(t.id, t); changed.add(t.id); }
+      else if (p.status !== t.status || p.updated !== t.updated) changed.add(t.id);
+    }
+  }
+  const rects = state.view === "rail" ? captureRects() : null;
+  state.tickets = next;
+  state.byId = new Map(next.map((t) => [t.id, t]));
+  state.loaded = true;
+  state.error = false;
+  render();
+  if (rects) flip(rects);
+  if (!reducedMotion()) animateSlips(changed, added);
+  if (moved.size) $("#announcer").textContent = [...moved.values()].map((t) => `${t.id} moved to ${stationOf(t)}`).join(". ");
+}
+
+/* Signature motion */
+function captureRects() {
+  const m = new Map();
+  for (const el of document.querySelectorAll("#rail .slip[data-ticket]")) m.set(el.dataset.ticket, el.getBoundingClientRect());
+  return m;
+}
+function flip(rects) {
+  if (reducedMotion()) return;
+  for (const el of document.querySelectorAll("#rail .slip[data-ticket]")) {
+    const old = rects.get(el.dataset.ticket);
+    if (!old) continue;
+    const now = el.getBoundingClientRect();
+    const dx = old.left - now.left;
+    const dy = old.top - now.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+    el.style.zIndex = "6";
+    const anim = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
+    anim.finished.then(() => { el.style.zIndex = ""; }, () => { el.style.zIndex = ""; });
+  }
+}
+function animateSlips(changed, added) {
+  for (const el of document.querySelectorAll("#rail .slip[data-ticket]")) {
+    const id = el.dataset.ticket;
+    if (added.has(id)) el.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" });
+    if (changed.has(id)) {
+      el.classList.add("changed");
+      setTimeout(() => el.classList.remove("changed"), 1250);
+    }
+  }
+}
+
+/* Slips */
+function ariaName(t) { return `${t.id}, ${t.title || "Untitled ticket"}, ${stationOf(t)}, ${statusWord(t).toLowerCase()}${t.detail ? `: ${t.detail}` : ""}`; }
+
+function slipBase(t, scope, children) {
+  return h("button", {
+    class: `slip type-${t.type}${t.needsYou ? " needs" : ""}${state.selected === t.id ? " selected" : ""}`,
+    type: "button", "aria-label": ariaName(t), "aria-current": state.selected === t.id ? "true" : null,
+    dataset: { ticket: t.id, stage: t.stage, scope },
+  }, children);
+}
+
+function statusLine(t) {
+  return h("span", { class: `status-line st-${t.status}` },
+    h("span", { class: "st-head" }, statusIcon(t.status), h("span", { class: "st-word" }, statusWord(t))),
+    t.detail && h("span", { class: "st-detail" }, t.detail));
+}
+
+function railSlip(t) {
+  return slipBase(t, "rail", [
+    h("span", { class: "slip-top" }, h("span", { class: "slip-id" }, t.id), timerEl("chip", t, { title: isDone(t) ? "Lead time" : "Time at this station" })),
+    h("span", { class: "slip-title" }, t.title || "Untitled ticket"),
+    statusLine(t),
+    h("span", { class: "slip-foot" }, h("span", { class: "type-label" }, TYPE_NAME[t.type]), t.repo && h("span", { class: "slip-repo" }, t.repo)),
+  ]);
+}
+
+function needsSlip(t) {
+  return slipBase(t, "strip", [
+    h("span", { class: "slip-top" }, h("span", { class: "slip-id" }, t.id), timerEl("chip", t, { title: "Waiting at this station" })),
+    h("span", { class: "ask" }, t.detail || "Waiting on you"),
+    h("span", { class: "stn" }, stationOf(t)),
+  ]);
+}
+
+function skeletonSlip() {
+  return h("div", { class: "slip skeleton type-feature", "aria-hidden": "true" },
+    h("span", { class: "sk", style: "width:45%" }), h("span", { class: "sk" }), h("span", { class: "sk", style: "width:70%" }));
+}
+
+/* Needs-you strip */
+function renderNeeds() {
+  const list = state.loaded && state.status !== "done" ? state.tickets.filter((t) => t.needsYou && matches(t, true)) : [];
+  list.sort((a, b) => Date.parse(a.stageStart) - Date.parse(b.stageStart));
+  $("#needs").hidden = list.length === 0;
+  $("#needs-count").textContent = String(list.length);
+  $("#needs-row").replaceChildren(...list.map(needsSlip));
+}
+
+/* Rail */
+function renderRail() {
+  const loading = !state.loaded && !state.error;
+  const list = state.loaded ? state.tickets.filter((t) => matches(t)) : [];
+  const cols = STAGES.map((stage) => {
+    const items = list.filter((t) => t.stage === stage);
+    items.sort(stage === "done"
+      ? (a, b) => Date.parse(b.updated) - Date.parse(a.updated)
+      : (a, b) => Number(b.needsYou) - Number(a.needsYou) || Date.parse(a.stageStart) - Date.parse(b.stageStart));
+    return { stage, items };
+  });
+  const full = cols.map((c, i) => c.items.length > 0 || (loading && i < 2));
+  const tracks = full.map((f) => (f ? "minmax(var(--col), 1fr)" : "44px"));
+  if (!full.some(Boolean)) tracks.push("minmax(0, 1fr)");
+  const fullN = full.filter(Boolean).length;
+  const rail = $("#rail");
+  rail.style.gridTemplateColumns = tracks.join(" ");
+  rail.style.minWidth = `calc(${fullN} * var(--col) + ${STAGES.length - fullN} * 44px)`;
+  rail.setAttribute("aria-busy", String(loading));
+
+  const parts = [h("div", { class: "rail-bar", "aria-hidden": "true" })];
+  cols.forEach((c, i) => {
+    parts.push(headEl(c, full[i], i + 1));
+    parts.push(bodyEl(c, full[i], i + 1, loading && i < 2));
+  });
+  rail.replaceChildren(...parts);
+}
+
+function headEl({ stage, items }, isFull, col) {
+  const label = STAGE_LABELS[stage];
+  const popId = `gate-${stage}`;
+  const canPopover = "popover" in HTMLElement.prototype;
+  const pop = h("div", { class: "gate", id: popId, popover: "auto" }, h("strong", {}, label), h("p", {}, STAGE_GATES[stage]));
+  const help = h("button", {
+    class: "icon-btn", type: "button", popovertarget: popId, "aria-label": `What the ${label} station checks`, title: canPopover ? null : STAGE_GATES[stage],
+  }, icon("help"));
+  pop.addEventListener("beforetoggle", (e) => {
+    if (e.newState !== "open") return;
+    const r = help.getBoundingClientRect();
+    pop.style.top = `${r.bottom + 6}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.right - 280, innerWidth - 288))}px`;
+  });
+  const labelBtn = h("button", {
+    class: "station-label", type: "button", "aria-pressed": String(state.station === stage), title: `Show only ${label}`,
+    onclick: () => toggleStation(stage),
+  }, label);
+  return h("div", { class: `head${isFull ? "" : " empty"}`, style: `grid-column:${col}`, dataset: { stage } },
+    isFull ? [labelBtn, h("span", { class: "count" }, String(items.length)), help] : help, pop);
+}
+
+function bodyEl({ stage, items }, isFull, col, skeleton) {
+  const style = `grid-column:${col}`;
+  if (!isFull) {
+    return h("div", { class: "body empty", style },
+      h("span", { class: "count" }, "0"),
+      h("button", { class: "vlabel", type: "button", "aria-pressed": String(state.station === stage), onclick: () => toggleStation(stage) }, STAGE_LABELS[stage]));
+  }
+  if (skeleton) return h("div", { class: "body", style }, skeletonSlip(), skeletonSlip(), skeletonSlip());
+  const capped = stage === "done" && !state.showAllDone;
+  const shown = capped ? items.slice(0, 6) : items;
+  return h("div", { class: "body", style },
+    shown.map(railSlip),
+    capped && items.length > 6 && h("button", { class: "more", type: "button", onclick: () => { state.showAllDone = true; render(); $("#rail .more")?.focus(); } }, `+${items.length - 6} more`),
+    !capped && stage === "done" && items.length > 6 && h("button", { class: "more", type: "button", onclick: () => { state.showAllDone = false; render(); $("#rail .more")?.focus(); } }, "Show fewer"));
+}
+
+function toggleStation(stage) {
+  state.station = state.station === stage ? "" : stage;
+  render();
+}
+
+/* List */
+const COLS = [
+  { key: "id", label: "Ticket", cmp: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }) },
+  { key: "title", label: "Title", cmp: (a, b) => a.title.localeCompare(b.title) },
+  { key: "type", label: "Type", cmp: (a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) },
+  { key: "stage", label: "Station", cmp: (a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) },
+  { key: "status", label: "Status", cmp: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] },
+  { key: "at", label: "At station", desc: true, cmp: (a, b) => stageAge(a, Date.now()) - stageAge(b, Date.now()) },
+  { key: "lead", label: "Lead time", desc: true, cmp: (a, b) => leadTime(a) - leadTime(b) },
+  { key: "pr", label: "PR" },
+  { key: "updated", label: "Updated", desc: true, cmp: (a, b) => Date.parse(a.updated) - Date.parse(b.updated) },
+];
+
+function buildTable() {
+  $("#thead-row").replaceChildren(...COLS.map((c) => h("th", { scope: "col", "aria-sort": c.cmp ? "none" : null, dataset: { key: c.key } },
+    c.cmp ? h("button", { class: "sort", type: "button", onclick: () => setSort(c) }, c.label, icon("arrow-down")) : h("span", { class: "th-plain" }, c.label))));
+}
+
+function setSort(c) {
+  const s = state.sort;
+  state.sort = s.key === c.key ? { key: c.key, dir: s.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: c.desc ? "desc" : "asc" };
+  render();
+}
+
+function notches(t) {
+  const path = t.path || PATHS[t.type];
+  const idx = Math.max(0, path.indexOf(t.stage));
+  const done = isDone(t);
+  const svg = svgEl("svg", { class: "notches", width: path.length * 9 - 2, height: 10, role: "img", "aria-label": `Station ${idx + 1} of ${path.length}` });
+  path.forEach((stage, i) => {
+    let fill = "none";
+    let stroke = "rgb(28 30 32 / .4)";
+    if (done || i < idx) {
+      fill = t.stages[stage]?.status === "skip" ? "rgb(28 30 32 / .35)" : "#1c1e20";
+      stroke = "none";
+    } else if (i === idx) {
+      stroke = "none";
+      fill = { start: "#1f7a45", wait: "url(#hatch)", needs: "#c4211a", fail: "#c4211a", ok: "#1c1e20", skip: "rgb(28 30 32 / .35)" }[t.status] || "#1c1e20";
+      if (t.status === "wait") stroke = "#955800";
+    }
+    svg.append(svgEl("rect", { x: i * 9 + 0.5, y: 0.5, width: 7, height: 9, rx: 1, fill, stroke }));
+  });
+  return svg;
+}
+
+function prCell(t) {
+  if (!t.pr) return h("span", { class: "dim" }, "–");
+  const n = String(t.pr).match(/\/pull\/(\d+)/);
+  return extLink(t.pr, n ? `#${n[1]}` : undefined, "git-pull-request");
+}
+
+function listRow(t) {
+  const sel = state.selected === t.id;
+  return h("tr", { class: sel ? "selected" : "", dataset: { row: t.id } },
+    h("td", {}, h("button", { class: "id-btn", type: "button", "aria-label": ariaName(t), "aria-current": sel ? "true" : null, dataset: { ticket: t.id, scope: "list" } }, t.id)),
+    h("td", { class: "td-title", title: t.title }, t.title),
+    h("td", {}, h("span", { class: `tag type-${t.type}` }, TYPE_NAME[t.type])),
+    h("td", {}, h("div", { class: "stn-cell" }, h("span", {}, stationOf(t)), notches(t))),
+    h("td", { class: "td-status" }, statusLine(t)),
+    h("td", {}, timerEl("station", t, { cls: "mono plain" })),
+    h("td", {}, timerEl("lead", t, { cls: "mono" })),
+    h("td", {}, prCell(t)),
+    h("td", {}, timerEl("updated", t, { cls: "dim" })));
+}
+
+function renderList() {
+  let rows = state.tickets.filter((t) => matches(t));
+  const col = COLS.find((c) => c.key === state.sort.key);
+  if (col) {
+    const dir = state.sort.dir === "asc" ? 1 : -1;
+    rows.sort((a, b) => col.cmp(a, b) * dir);
+  } else {
+    rows.sort((a, b) => Number(b.needsYou) - Number(a.needsYou) || Date.parse(b.updated) - Date.parse(a.updated));
+  }
+  $("#tbody").replaceChildren(...rows.map(listRow));
+  for (const th of $("#thead-row").children) {
+    if (th.hasAttribute("aria-sort")) th.setAttribute("aria-sort", th.dataset.key === state.sort.key ? (state.sort.dir === "asc" ? "ascending" : "descending") : "none");
+  }
+}
+
+/* Empty and no-match states */
+function messageEl() {
+  if (!state.loaded) return null;
+  if (!state.tickets.length) {
+    const events = /[\\/]events[\\/]?$/.test(state.home) ? state.home : `${state.home.replace(/[\\/]$/, "")}/events`;
+    return h("div", { class: "msg" },
+      h("h2", {}, "No tickets on the rail yet"),
+      h("p", {}, "Paste a Jira ticket into Claude Code or Codex with ", h("code", {}, "/ticket"), `. Events land in ${events}.`),
+      h("p", {}, "Preview with sample data: ", h("code", {}, "node dashboard/server.mjs --demo")));
+  }
+  if (!state.tickets.some((t) => matches(t))) {
+    return h("div", { class: "msg", role: "status" },
+      h("h2", {}, "No tickets match these filters"),
+      h("button", { type: "button", onclick: clearFilters }, "Clear filters"));
+  }
+  return null;
+}
+
+function clearFilters() {
+  Object.assign(state, { q: "", status: "all", type: "all", repo: "all", station: "" });
+  $("#q").value = "";
+  render();
+}
+
+/* Top bar */
+function updateControls() {
+  for (const b of document.querySelectorAll("[data-status]")) b.setAttribute("aria-pressed", String(b.dataset.status === state.status));
+  $("#needs-tab-count").textContent = String(state.tickets.filter((t) => t.needsYou && matches(t, true)).length);
+  $("#demo-badge").hidden = !state.demo;
+  $("#banner").hidden = !state.error;
+
+  const repos = [...new Set(state.tickets.map((t) => t.repo).filter(Boolean))].sort();
+  const sel = $("#f-repo");
+  const have = [...sel.options].slice(1).map((o) => o.value);
+  if (have.join("|") !== repos.join("|")) {
+    sel.replaceChildren(h("option", { value: "all" }, "All repos"), ...repos.map((r) => h("option", { value: r }, r)));
+    if (state.repo !== "all" && !repos.includes(state.repo)) state.repo = "all";
+  }
+  sel.value = state.repo;
+  $("#f-type").value = state.type;
+
+  const chip = $("#station-chip");
+  chip.hidden = !state.station;
+  if (state.station) {
+    chip.replaceChildren(`Station: ${STAGE_LABELS[state.station]}`, icon("close"));
+    chip.setAttribute("aria-label", `Remove station filter: ${STAGE_LABELS[state.station]}`);
+  }
+
+  const live = $("#live");
+  live.dataset.live = String(state.live);
+  $("#live-text").textContent = state.live === null ? "Connecting…" : state.live ? "Live" : "Reconnecting…";
+
+  for (const tab of document.querySelectorAll("[data-view]")) {
+    const on = tab.dataset.view === state.view;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+  }
+  $("#panel-rail").hidden = state.view !== "rail";
+  $("#panel-list").hidden = state.view !== "list";
+}
+
+/* Receipt */
+const FINDING_NOTE = "Codex verdict pass. No findings.";
+
+function chip(kind, iconName, text) {
+  return h("span", { class: `pill ${kind}` }, icon(iconName), text);
+}
+
+function prChips(p) {
+  const out = [];
+  const ci = String(p.ci ?? "").toLowerCase();
+  if (ci) {
+    if (/^(green|success|passing|pass|ok)$/.test(ci)) out.push(chip("ok", "check", "Checks green"));
+    else if (/^(pending|running|queued)$/.test(ci)) out.push(chip("warn", "clock", "Checks pending"));
+    else if (/^(fail|failed|failure|red)$/.test(ci)) out.push(chip("bad", "x", "Checks failed"));
+    else out.push(chip("", "minus", `Checks ${ci}`));
+  }
+  const rv = String(p.review ?? "").toLowerCase();
+  if (rv) {
+    if (rv === "approved") out.push(chip("ok", "check", "Approved"));
+    else if (rv === "stale") out.push(chip("warn", "alert", "Approval is stale"));
+    else if (rv === "changes") out.push(chip("bad", "x", "Changes requested"));
+    else out.push(chip("", "minus", rv === "none" ? "No approval yet" : `Review ${rv}`));
+  }
+  const mg = String(p.mergeable ?? "").toUpperCase();
+  if (mg) {
+    if (mg === "MERGEABLE") out.push(chip("ok", "check", "Mergeable"));
+    else if (mg === "CONFLICTING") out.push(chip("bad", "x", "Merge conflict"));
+    else out.push(chip("", "minus", "Mergeable unknown"));
+  }
+  if (p.draft !== undefined && p.draft !== "") out.push(String(p.draft) === "true" ? chip("warn", "alert", "Draft") : chip("", "check", "Ready for review"));
+  return out;
+}
+
+function stageLine(t, key, now) {
+  const s = t.stages[key];
+  const cur = t.stage === key;
+  return h("li", { class: `r-stage${cur ? " cur" : ""}${s ? "" : " future"}${s?.status === "needs" ? " needs" : ""}` },
+    h("div", { class: "r-line" },
+      h("span", { class: "ico" }, s ? statusIcon(s.status) : icon("pending")),
+      h("span", { class: "r-label" }, stageLabel(key, t.type)),
+      s && h("span", { class: "sr-only" }, `, ${s.status === "ok" && key === "done" ? "done" : (STATUS_WORD[s.status] || s.status).toLowerCase()}`),
+      h("span", { class: "leader", "aria-hidden": "true" }),
+      h("span", { class: "r-time", dataset: { timer: "stage", id: t.id, stage: key } }, s ? fmtDur(elapsed(s, now)) : "")),
+    s && (s.detail || s.link) && h("div", { class: "r-detail" }, s.detail && h("p", {}, s.detail), s.link && h("p", {}, extLink(s.link))));
+}
+
+function receiptEl(t) {
+  const now = Date.now();
+  const keys = STAGES.filter((s) => t.path.includes(s) || t.stages[s]);
+  const rv = t.stages.review;
+  const hasStaging = t.path.includes("staging") || t.stages.staging;
+
+  const findings = t.findings.length
+    ? t.findings.map((f) => h("div", { class: "finding" },
+        h("div", { class: "finding-head" },
+          h("span", { class: `sev sev-${f.severity}` }, String(f.severity || "")),
+          h("span", { class: "path" }, f.line != null ? `${f.path}:${f.line}` : String(f.path || "")),
+          f.source && h("span", { class: "src" }, f.source)),
+        f.problem && h("p", {}, f.problem),
+        f.fix && h("p", { class: "fix" }, `Fix: ${f.fix}`)))
+    : rv?.data?.verdict === "pass" && [h("p", { class: "note" }, FINDING_NOTE)];
+
+  const staging = t.stagingUrl
+    ? h("p", {}, extLink(t.stagingUrl))
+    : h("p", { class: "note" }, t.stages.staging?.detail || "Starts after the merge. The deploy check for the merge commit shows up here.");
+
+  const log = h("details", { class: "r-log", open: state.logOpen, ontoggle: (e) => { state.logOpen = e.currentTarget.open; } },
+    h("summary", {}, `Event log (${t.events.length})`),
+    h("ol", { class: "log" }, t.events.map((e) => h("li", {},
+      h("time", { class: "mono", datetime: e.ts }, fmtClock(e.ts)),
+      h("span", { class: "mono" }, stageLabel(e.stage, t.type)),
+      h("span", { class: `mono st-${e.status}` }, e.status),
+      e.link && extLink(e.link),
+      e.detail && h("span", { class: "log-detail" }, e.detail)))));
+
+  return [
+    h("header", {},
+      h("div", { class: "r-idrow" },
+        h("h2", { class: "r-id", id: "receipt-title", tabindex: "-1" }, t.id),
+        h("button", { class: "r-close", type: "button", "aria-label": "Close", onclick: closeReceipt }, icon("close"))),
+      h("p", { class: "r-title" }, t.title || "Untitled ticket"),
+      h("p", { class: "r-meta" },
+        h("span", { class: `tag type-${t.type}` }, TYPE_NAME[t.type]),
+        t.repo && h("span", { class: "mono" }, t.repo),
+        t.url && extLink(t.url, sourceName(t.url)),
+        h("time", { class: "mono", datetime: t.created }, `Opened ${fmtOpened(t.created)}`)),
+      h("dl", { class: "r-figs" },
+        !isDone(t) && h("div", {}, h("dt", {}, "At station"), h("dd", {}, timerEl("station", t, { cls: "plain" }))),
+        h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "" })))),
+      t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.detail || "Waiting on you"))),
+    h("hr", { class: "perf" }),
+    h("ol", { class: "r-stages" }, keys.map((k) => stageLine(t, k, now))),
+    findings && h("section", { class: "r-sec" }, h("h3", {}, "Cross-review findings"), findings),
+    (t.pr || t.prState) && h("section", { class: "r-sec" },
+      h("h3", {}, "Pull request"),
+      t.pr && h("p", {}, extLink(t.pr, undefined, "git-pull-request")),
+      t.prState && h("div", { class: "chips" }, prChips(t.prState)),
+      t.prState?.review === "stale" && h("p", { class: "note" }, "The approval predates the latest push. Approve the current head to continue.")),
+    hasStaging && h("section", { class: "r-sec" }, h("h3", {}, "Staging"), staging),
+    log,
+  ].filter(Boolean);
+}
+
+function renderReceipt() {
+  const el = $("#receipt");
+  const t = state.byId.get(state.selected);
+  if (!state.selected) {
+    el.classList.remove("open");
+    el.inert = true;
+    receiptSig = "";
+    return;
+  }
+  const wasOpen = el.classList.contains("open");
+  const sig = `${state.selected}|${t ? `${t.updated}|${t.events.length}` : state.loaded ? "none" : "loading"}`;
+  el.inert = false;
+  el.classList.add("open");
+  el.setAttribute("aria-labelledby", "receipt-title");
+  if (sig === receiptSig && wasOpen) return;
+  const sameTicket = receiptSig.split("|")[0] === state.selected && wasOpen;
+  receiptSig = sig;
+  const scroll = el.scrollTop;
+  const body = $("#receipt-body");
+  if (t) body.replaceChildren(...receiptEl(t));
+  else {
+    body.replaceChildren(
+      h("div", { class: "r-idrow" }, h("h2", { class: "r-id", id: "receipt-title", tabindex: "-1" }, state.selected),
+        h("button", { class: "r-close", type: "button", "aria-label": "Close", onclick: closeReceipt }, icon("close"))),
+      h("p", { class: "r-title" }, state.loaded ? "No events found for this ticket." : "Loading…"));
+  }
+  if (sameTicket) el.scrollTop = scroll;
+  else {
+    el.scrollTop = 0;
+    $("#receipt-title")?.focus({ preventScroll: true });
+  }
+}
+
+function markSelected() {
+  for (const el of document.querySelectorAll("[data-ticket]")) {
+    const on = el.dataset.ticket === state.selected;
+    el.classList.toggle("selected", on);
+    if (on) el.setAttribute("aria-current", "true");
+    else el.removeAttribute("aria-current");
+  }
+  for (const tr of document.querySelectorAll("tr[data-row]")) tr.classList.toggle("selected", tr.dataset.row === state.selected);
+}
+
+function openTicket(id, origin) {
+  trigger = { id, scope: origin?.dataset.scope || "rail" };
+  if (location.hash !== `#${id}`) history.pushState(null, "", `#${encodeURIComponent(id)}`);
+  state.selected = id;
+  markSelected();
+  renderReceipt();
+}
+
+function closeReceipt() {
+  if (!state.selected) return;
+  const t = trigger;
+  state.selected = "";
+  if (location.hash) history.pushState(null, "", location.pathname + location.search);
+  markSelected();
+  renderReceipt();
+  const back = t && [...document.querySelectorAll("[data-ticket]")].find((el) => el.dataset.ticket === t.id && el.dataset.scope === t.scope);
+  (back || $("#main")).focus?.();
+}
+
+function syncFromHash() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id === state.selected) return;
+  state.selected = id;
+  if (!id) receiptSig = "";
+  markSelected();
+  renderReceipt();
+}
+
+/* Render */
+function render() {
+  updateControls();
+  renderNeeds();
+  const msg = messageEl();
+  if (state.view === "rail") {
+    renderRail();
+    $("#rail-msg").replaceChildren(...(msg ? [msg] : []));
+  } else {
+    renderList();
+    $("#list-msg").replaceChildren(...(msg ? [msg] : []));
+  }
+  renderReceipt();
+}
+
+/* Wiring */
+function setLive(on) {
+  if (state.live === on) return;
+  state.live = on;
+  updateControls();
+}
+
+function connect() {
+  let wasDown = false;
+  const es = new EventSource("/api/stream");
+  es.addEventListener("hello", () => {
+    setLive(true);
+    if (wasDown) load();
+    wasDown = false;
+  });
+  es.addEventListener("change", () => load());
+  es.onerror = () => { wasDown = true; setLive(false); };
+}
+
+function setHot(stage) {
+  for (const el of document.querySelectorAll("#rail .head.hot")) el.classList.remove("hot");
+  if (stage) for (const el of document.querySelectorAll("#rail .head")) if (el.dataset.stage === stage) el.classList.add("hot");
+}
+
+function wire() {
+  $("#q").addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
+  $("#f-type").addEventListener("change", (e) => { state.type = e.target.value; render(); });
+  $("#f-repo").addEventListener("change", (e) => { state.repo = e.target.value; render(); });
+  $("#station-chip").addEventListener("click", () => { state.station = ""; render(); });
+  $("#retry").addEventListener("click", load);
+  for (const b of document.querySelectorAll("[data-status]")) b.addEventListener("click", () => { state.status = b.dataset.status; render(); });
+
+  const tabs = [...document.querySelectorAll("[data-view]")];
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => { state.view = tab.dataset.view; render(); });
+    tab.addEventListener("keydown", (e) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const next = tabs[(to + tabs.length) % tabs.length];
+      state.view = next.dataset.view;
+      render();
+      next.focus();
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-ticket]");
+    if (btn) return openTicket(btn.dataset.ticket, btn);
+    const row = e.target.closest("tr[data-row]");
+    if (row && !e.target.closest("a, button")) openTicket(row.dataset.row, row.querySelector("button[data-ticket]"));
+  });
+  document.addEventListener("pointerover", (e) => setHot(e.target.closest?.(".slip[data-stage]")?.dataset.stage));
+  document.addEventListener("focusin", (e) => setHot(e.target.closest?.(".slip[data-stage]")?.dataset.stage));
+  document.addEventListener("focusout", () => setHot(null));
+
+  document.addEventListener("keydown", (e) => {
+    const q = $("#q");
+    if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) {
+      e.preventDefault();
+      q.focus();
+      q.select();
+    } else if (e.key === "Escape") {
+      if (document.activeElement === q && q.value) { q.value = ""; state.q = ""; render(); }
+      else if (state.selected) closeReceipt();
+    }
+  });
+
+  addEventListener("popstate", syncFromHash);
+  addEventListener("hashchange", syncFromHash);
+  new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--topbar-h", `${Math.round(entry.target.getBoundingClientRect().height)}px`)).observe($("#topbar"));
+}
+
+for (const el of document.querySelectorAll("[data-icon]")) el.replaceWith(icon(el.dataset.icon));
+buildTable();
+wire();
+syncFromHash();
+render();
+load();
+connect();
+setInterval(refreshTimers, 30000);

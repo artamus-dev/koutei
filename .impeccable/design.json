@@ -1,0 +1,457 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-23T06:13:51.510Z",
+  "title": "Design System: ticket-to-ship",
+  "extensions": {
+    "colorMeta": {
+      "gunmetal": {
+        "role": "neutral",
+        "displayName": "Gunmetal",
+        "tonalRamp": [
+          "oklch(15% 0.008 250)",
+          "oklch(26% 0.008 250)",
+          "oklch(37% 0.008 250)",
+          "oklch(48% 0.008 250)",
+          "oklch(59% 0.008 250)",
+          "oklch(70% 0.008 250)",
+          "oklch(82% 0.008 250)",
+          "oklch(95% 0.008 250)"
+        ]
+      },
+      "on-gunmetal": {
+        "role": "neutral",
+        "displayName": "Light Steel",
+        "tonalRamp": [
+          "oklch(15% 0.003 250)",
+          "oklch(26% 0.003 250)",
+          "oklch(37% 0.003 250)",
+          "oklch(48% 0.003 250)",
+          "oklch(59% 0.003 250)",
+          "oklch(70% 0.003 250)",
+          "oklch(82% 0.003 250)",
+          "oklch(95% 0.003 250)"
+        ]
+      },
+      "stainless-ground": {
+        "role": "neutral",
+        "displayName": "Stainless Ground",
+        "tonalRamp": [
+          "oklch(15% 0.006 250)",
+          "oklch(26% 0.006 250)",
+          "oklch(37% 0.006 250)",
+          "oklch(48% 0.006 250)",
+          "oklch(59% 0.006 250)",
+          "oklch(70% 0.006 250)",
+          "oklch(82% 0.006 250)",
+          "oklch(95% 0.006 250)"
+        ]
+      },
+      "steel-panel": {
+        "role": "neutral",
+        "displayName": "Steel Panel",
+        "tonalRamp": [
+          "oklch(15% 0.008 240)",
+          "oklch(26% 0.008 240)",
+          "oklch(37% 0.008 240)",
+          "oklch(48% 0.008 240)",
+          "oklch(59% 0.008 240)",
+          "oklch(70% 0.008 240)",
+          "oklch(82% 0.008 240)",
+          "oklch(95% 0.008 240)"
+        ]
+      },
+      "rail-steel": {
+        "role": "neutral",
+        "displayName": "Rail Steel",
+        "tonalRamp": [
+          "oklch(15% 0.01 250)",
+          "oklch(26% 0.01 250)",
+          "oklch(37% 0.01 250)",
+          "oklch(48% 0.01 250)",
+          "oklch(59% 0.01 250)",
+          "oklch(70% 0.01 250)",
+          "oklch(82% 0.01 250)",
+          "oklch(95% 0.01 250)"
+        ]
+      },
+      "print-ink": {
+        "role": "neutral",
+        "displayName": "Print Ink",
+        "tonalRamp": [
+          "oklch(15% 0.004 250)",
+          "oklch(26% 0.004 250)",
+          "oklch(37% 0.004 250)",
+          "oklch(48% 0.004 250)",
+          "oklch(59% 0.004 250)",
+          "oklch(70% 0.004 250)",
+          "oklch(82% 0.004 250)",
+          "oklch(95% 0.004 250)"
+        ]
+      },
+      "thermal-paper": {
+        "role": "neutral",
+        "displayName": "Thermal Paper",
+        "tonalRamp": [
+          "oklch(15% 0.004 106)",
+          "oklch(26% 0.004 106)",
+          "oklch(37% 0.004 106)",
+          "oklch(48% 0.004 106)",
+          "oklch(59% 0.004 106)",
+          "oklch(70% 0.004 106)",
+          "oklch(82% 0.004 106)",
+          "oklch(95% 0.004 106)"
+        ]
+      },
+      "thermal-red": {
+        "role": "primary",
+        "displayName": "Thermal Red",
+        "tonalRamp": [
+          "oklch(15% 0.2 28)",
+          "oklch(26% 0.2 28)",
+          "oklch(37% 0.2 28)",
+          "oklch(48% 0.2 28)",
+          "oklch(59% 0.2 28)",
+          "oklch(70% 0.2 28)",
+          "oklch(82% 0.2 28)",
+          "oklch(95% 0.2 28)"
+        ]
+      },
+      "timer-fresh": {
+        "role": "secondary",
+        "displayName": "Kitchen Timer Green",
+        "tonalRamp": [
+          "oklch(15% 0.11 152)",
+          "oklch(26% 0.11 152)",
+          "oklch(37% 0.11 152)",
+          "oklch(48% 0.11 152)",
+          "oklch(59% 0.11 152)",
+          "oklch(70% 0.11 152)",
+          "oklch(82% 0.11 152)",
+          "oklch(95% 0.11 152)"
+        ]
+      },
+      "timer-aging": {
+        "role": "secondary",
+        "displayName": "Kitchen Timer Amber",
+        "tonalRamp": [
+          "oklch(15% 0.12 65)",
+          "oklch(26% 0.12 65)",
+          "oklch(37% 0.12 65)",
+          "oklch(48% 0.12 65)",
+          "oklch(59% 0.12 65)",
+          "oklch(70% 0.12 65)",
+          "oklch(82% 0.12 65)",
+          "oklch(95% 0.12 65)"
+        ]
+      },
+      "timer-late": {
+        "role": "secondary",
+        "displayName": "Late (thermal red)",
+        "tonalRamp": [
+          "oklch(15% 0.2 28)",
+          "oklch(26% 0.2 28)",
+          "oklch(37% 0.2 28)",
+          "oklch(48% 0.2 28)",
+          "oklch(59% 0.2 28)",
+          "oklch(70% 0.2 28)",
+          "oklch(82% 0.2 28)",
+          "oklch(95% 0.2 28)"
+        ]
+      },
+      "tint-fresh": {
+        "role": "secondary",
+        "displayName": "Fresh Tint",
+        "tonalRamp": [
+          "oklch(15% 0.03 152)",
+          "oklch(26% 0.03 152)",
+          "oklch(37% 0.03 152)",
+          "oklch(48% 0.03 152)",
+          "oklch(59% 0.03 152)",
+          "oklch(70% 0.03 152)",
+          "oklch(82% 0.03 152)",
+          "oklch(95% 0.03 152)"
+        ]
+      },
+      "tint-aging": {
+        "role": "secondary",
+        "displayName": "Aging Tint",
+        "tonalRamp": [
+          "oklch(15% 0.04 75)",
+          "oklch(26% 0.04 75)",
+          "oklch(37% 0.04 75)",
+          "oklch(48% 0.04 75)",
+          "oklch(59% 0.04 75)",
+          "oklch(70% 0.04 75)",
+          "oklch(82% 0.04 75)",
+          "oklch(95% 0.04 75)"
+        ]
+      },
+      "tint-late": {
+        "role": "secondary",
+        "displayName": "Late Tint",
+        "tonalRamp": [
+          "oklch(15% 0.03 25)",
+          "oklch(26% 0.03 25)",
+          "oklch(37% 0.03 25)",
+          "oklch(48% 0.03 25)",
+          "oklch(59% 0.03 25)",
+          "oklch(70% 0.03 25)",
+          "oklch(82% 0.03 25)",
+          "oklch(95% 0.03 25)"
+        ]
+      },
+      "scrollbar-steel": {
+        "role": "neutral",
+        "displayName": "Scrollbar Steel",
+        "tonalRamp": [
+          "oklch(15% 0.012 240)",
+          "oklch(26% 0.012 240)",
+          "oklch(37% 0.012 240)",
+          "oklch(48% 0.012 240)",
+          "oklch(59% 0.012 240)",
+          "oklch(70% 0.012 240)",
+          "oklch(82% 0.012 240)",
+          "oklch(95% 0.012 240)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "receipt-id": {
+        "displayName": "Receipt id",
+        "purpose": "Ticket id at the top of the receipt only. Largest type in the system; mono, not a display face."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Empty/error message headings; receipt figures use mono at this size."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Wordmark and Needs-you strip heading."
+      },
+      "slip-id": {
+        "displayName": "Slip id",
+        "purpose": "Ticket id printed on slips."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base chrome text with tabular numerals."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Slip titles (2-line clamp), findings, table cells."
+      },
+      "ask": {
+        "displayName": "Ask",
+        "purpose": "The exact ask, thermal red, 2-line clamp."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase station names, vertical labels, type tags."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Timers, counts, status heads, repos, paths, stage lines."
+      }
+    },
+    "shadows": [
+      {
+        "name": "slip-rest",
+        "value": "0 1px 1px rgb(0 0 0 / .06), 0 3px 8px rgb(0 0 0 / .08)",
+        "purpose": "Slips and the list sheet at rest."
+      },
+      {
+        "name": "slip-lift",
+        "value": "0 2px 2px rgb(0 0 0 / .08), 0 6px 14px rgb(0 0 0 / .13)",
+        "purpose": "Slip hover (with 1px rise) and message slips."
+      },
+      {
+        "name": "receipt",
+        "value": "-6px 0 24px rgb(0 0 0 / .18)",
+        "purpose": "Receipt panel edge; none on the mobile sheet."
+      },
+      {
+        "name": "popover",
+        "value": "0 4px 18px rgb(0 0 0 / .28)",
+        "purpose": "Station gate help popover."
+      },
+      {
+        "name": "rail-highlight",
+        "value": "inset 0 1px 0 rgb(255 255 255 / .18)",
+        "purpose": "The only treatment on the flat rail bar."
+      },
+      {
+        "name": "changed-ring",
+        "value": "0 0 0 4px rgb(35 39 43 / .5)",
+        "purpose": "Keyframe start of the 1.2s ring flash on a changed slip."
+      }
+    ],
+    "motion": [
+      {
+        "name": "flip-move",
+        "value": "420ms cubic-bezier(.2,.8,.2,1)",
+        "purpose": "Slips slide to their new station when events land (FLIP)."
+      },
+      {
+        "name": "slip-enter",
+        "value": "180ms ease-out",
+        "purpose": "New slip drops in from -8px with fade."
+      },
+      {
+        "name": "slip-hover",
+        "value": "120ms ease-out",
+        "purpose": "Hover rise and shadow lift."
+      },
+      {
+        "name": "receipt-slide",
+        "value": "220ms ease-out",
+        "purpose": "Receipt panel slides in from the right."
+      },
+      {
+        "name": "changed-ring",
+        "value": "1.2s ease-out",
+        "purpose": "Dark ring fades off a slip whose status changed."
+      },
+      {
+        "name": "skeleton-pulse",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "Skeleton slips pulse to 50% opacity."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "All transitions, FLIP and pulses are disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "rail-snap",
+        "value": "1099.98px",
+        "purpose": "Rail snaps by column; receipt 400px."
+      },
+      {
+        "name": "mobile",
+        "value": "719.98px",
+        "purpose": "Top bar unsticks and reflows; 80vw columns with mandatory snap; receipt becomes full-height sheet."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Top bar",
+      "kind": "nav",
+      "refersTo": "topbar",
+      "description": "Gunmetal sticky bar: wordmark, live dot, search with / hint.",
+      "html": "<header class=\"ds-topbar\"><strong class=\"ds-brand\">ticket-to-ship</strong><span class=\"ds-live\"><span class=\"ds-dot\"></span>Live</span><label class=\"ds-search\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.5 10.5 14 14\"/></svg><input type=\"search\" placeholder=\"Search tickets\" aria-label=\"Search tickets\"><kbd>/</kbd></label></header>",
+      "css": ".ds-topbar{display:flex;align-items:center;gap:8px 14px;min-height:52px;padding:8px 16px;background:#23272b;color:#f2f3f4;font:400 .875rem/1.4 system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-brand{font:600 1rem/1 system-ui,sans-serif}.ds-live{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem}.ds-dot{width:8px;height:8px;border-radius:50%;background:#3fc177}.ds-search{position:relative;flex:0 1 220px}.ds-search input{width:100%;height:32px;padding:0 30px 0 32px;border:1px solid rgb(255 255 255/.22);border-radius:6px;background:rgb(255 255 255/.08);color:#f2f3f4;font:inherit}.ds-search input::placeholder{color:#b4bbc1}.ds-search input:focus-visible{outline:2px solid #f2f3f4;outline-offset:2px}.ds-ic{position:absolute;left:9px;top:8px;width:16px;height:16px;color:#c4cacf}.ds-search kbd{position:absolute;right:8px;top:6px;padding:1px 6px;border-radius:3px;background:rgb(255 255 255/.14);color:#d6dadd;font:.75rem/1.4 ui-monospace,Menlo,Consolas,monospace}"
+    },
+    {
+      "name": "Segmented filter",
+      "kind": "chip",
+      "refersTo": "segment",
+      "description": "Status filter tabs on gunmetal; selected inverts; Needs-you carries a red count.",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Needs you <span class=\"ds-count\">3</span></button><button aria-pressed=\"false\">Active</button><button aria-pressed=\"false\">Done</button></div>",
+      "css": ".ds-seg{display:inline-flex;gap:2px;padding:4px;border-radius:6px;background:#31363b;font:500 .875rem/1 system-ui,sans-serif}.ds-seg button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:4px;background:transparent;color:#d6dadd;font:inherit;cursor:pointer}.ds-seg button:hover{background:rgb(255 255 255/.1)}.ds-seg button:focus-visible{outline:2px solid #f2f3f4;outline-offset:2px}.ds-seg button[aria-pressed=\"true\"]{background:#f2f3f4;color:#23272b}.ds-count{min-width:20px;padding:1px 6px;border-radius:999px;background:#c4211a;color:#fff;font:600 .75rem/1.35 ui-monospace,Menlo,Consolas,monospace;text-align:center}"
+    },
+    {
+      "name": "Needs-you slip",
+      "kind": "card",
+      "refersTo": "needs-slip",
+      "description": "Expo-shelf slip: red top edge, id + timer, exact ask in red, station.",
+      "html": "<button class=\"ds-needs\"><span class=\"ds-top\"><b>PAY-412</b><span class=\"ds-timer\">42m</span></span><span class=\"ds-ask\">Attach 3 screenshots to PR #418, then mark it ready</span><span class=\"ds-stn\">Evidence</span></button>",
+      "css": ".ds-needs{position:relative;display:flex;flex-direction:column;gap:6px;width:264px;padding:8px 10px 17px;border:0;border-top:3px solid #c4211a;border-radius:3px;background:#fbfbf8;color:#1c1e20;text-align:left;cursor:pointer;box-shadow:0 1px 1px rgb(0 0 0/.06),0 3px 8px rgb(0 0 0/.08);transition:transform 120ms ease-out,box-shadow 120ms ease-out;font-family:system-ui,sans-serif}.ds-needs::after{content:\"\";position:absolute;left:6px;right:6px;bottom:6px;border-top:1px dashed rgb(28 30 32/.3)}.ds-needs:hover{transform:translateY(-1px);box-shadow:0 2px 2px rgb(0 0 0/.08),0 6px 14px rgb(0 0 0/.13)}.ds-needs:focus-visible{outline:2px solid #23272b;outline-offset:2px}.ds-top{display:flex;justify-content:space-between;align-items:center}.ds-top b{font:700 .9375rem/1.2 ui-monospace,Menlo,Consolas,monospace}.ds-timer{padding:1px 7px;border-radius:999px;background:#fbefd9;color:#955800;font:600 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace}.ds-ask{color:#c4211a;font:600 .8125rem/1.35 system-ui,sans-serif}.ds-stn{color:#5a5d60;font-size:.75rem}"
+    },
+    {
+      "name": "Rail with slip",
+      "kind": "custom",
+      "refersTo": "rail-bar",
+      "description": "Flat steel rail bar with station header; a thermal slip hangs flush by a flat dark clip.",
+      "html": "<div class=\"ds-rail\"><div class=\"ds-head\"><span class=\"ds-label\">Implement</span><span class=\"ds-cnt\">2</span></div><div class=\"ds-body\"><button class=\"ds-slip\"><span class=\"ds-top\"><b>WEB-205</b><span class=\"ds-timer\">12m</span></span><span class=\"ds-title\">Dark mode for the settings page</span><span class=\"ds-st\"><span class=\"ds-wdot\"></span>WORKING</span><span class=\"ds-detail\">Adding theme tokens to the settings page</span><span class=\"ds-foot\"><b>FEATURE</b> <code>acme/web</code></span></button></div></div>",
+      "css": ".ds-rail{width:176px;font-family:system-ui,sans-serif;color:#1c1e20}.ds-head{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 6px 4px 10px;border-radius:8px 8px 0 0;background:#2f3439;box-shadow:inset 0 1px 0 rgb(255 255 255/.18);color:#fff}.ds-label{flex:1;font:600 .75rem/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}.ds-cnt{padding:1px 6px;border-radius:999px;background:rgb(255 255 255/.16);font:600 .75rem/1.35 ui-monospace,Menlo,Consolas,monospace}.ds-body{padding:0 8px 20px;background:rgb(211 216 220/.5)}.ds-slip{position:relative;display:flex;flex-direction:column;gap:6px;width:100%;padding:11px 10px 17px;border:0;border-radius:3px;background:#fbfbf8;color:#1c1e20;text-align:left;cursor:pointer;box-shadow:0 1px 1px rgb(0 0 0/.06),0 3px 8px rgb(0 0 0/.08);transition:transform 120ms ease-out,box-shadow 120ms ease-out}.ds-slip::before{content:\"\";position:absolute;top:-4px;left:50%;width:22px;height:8px;margin-left:-11px;border-radius:3px;background:#2f3439}.ds-slip::after{content:\"\";position:absolute;left:6px;right:6px;bottom:6px;border-top:1px dashed rgb(28 30 32/.3)}.ds-slip:hover{transform:translateY(-1px);box-shadow:0 2px 2px rgb(0 0 0/.08),0 6px 14px rgb(0 0 0/.13)}.ds-slip:focus-visible{outline:2px solid #23272b;outline-offset:2px}.ds-top{display:flex;justify-content:space-between;align-items:center}.ds-top b{font:700 .9375rem/1.2 ui-monospace,Menlo,Consolas,monospace}.ds-timer{padding:1px 7px;border-radius:999px;background:#e6f3ea;color:#1f7a45;font:600 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace}.ds-title{font:400 .8125rem/1.35 system-ui,sans-serif}.ds-st{display:flex;align-items:center;gap:4px;font:500 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em}.ds-wdot{width:8px;height:8px;margin:0 3px;border-radius:50%;background:#1f7a45}.ds-detail,.ds-foot{color:#5a5d60;font-size:.75rem}.ds-foot b{text-transform:uppercase;letter-spacing:.05em}.ds-foot code{font-family:ui-monospace,Menlo,Consolas,monospace}"
+    },
+    {
+      "name": "Timer chips",
+      "kind": "chip",
+      "refersTo": "timer-fresh",
+      "description": "Kitchen-display age: fresh, aging, late.",
+      "html": "<span class=\"ds-t ds-fresh\">9m</span> <span class=\"ds-t ds-aging\">42m</span> <span class=\"ds-t ds-late\">2h 35m</span>",
+      "css": ".ds-t{display:inline-block;padding:1px 7px;border-radius:999px;font:600 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}.ds-fresh{background:#e6f3ea;color:#1f7a45}.ds-aging{background:#fbefd9;color:#955800}.ds-late{background:#fbe3e1;color:#c4211a}"
+    },
+    {
+      "name": "Receipt stage lines",
+      "kind": "custom",
+      "refersTo": "receipt",
+      "description": "Printed stage lines: SVG status icon, mono stage, dotted leader, right-aligned time.",
+      "html": "<ol class=\"ds-stages\"><li class=\"ds-ok\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg><span>Implement</span><i></i><span>1h 54m</span></li><li class=\"ds-nd\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2.5l6 11H2z\"/><path d=\"M8 7v3M8 12v.01\"/></svg><span>Cross-review</span><i></i><span>22m</span></li><li class=\"ds-fut\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"2\"/></svg><span>Evidence</span><i></i><span></span></li></ol>",
+      "css": ".ds-stages{width:380px;margin:0;padding:16px 20px;list-style:none;background:#fbfbf8;color:#1c1e20}.ds-stages li{display:flex;align-items:center;gap:8px;min-height:24px;font:.8125rem/1.5 ui-monospace,Menlo,Consolas,monospace}.ds-ic{width:16px;height:16px;flex:none}.ds-stages i{flex:1;align-self:flex-end;min-width:12px;margin-bottom:7px;border-bottom:2px dotted rgb(28 30 32/.35)}.ds-stages li>span:last-child{min-width:4.5ch;text-align:right}.ds-ok .ds-ic{color:#1f7a45}.ds-nd{color:#c4211a;font-weight:700}.ds-fut{color:#5a5d60}"
+    },
+    {
+      "name": "Type tag",
+      "kind": "chip",
+      "refersTo": "type-tag",
+      "description": "Outlined uppercase ink tag for ticket type; never coloured.",
+      "html": "<span class=\"ds-tag\">Feature</span>",
+      "css": ".ds-tag{display:inline-block;padding:2px 6px;border-radius:3px;color:#1c1e20;box-shadow:inset 0 0 0 1px #1c1e20;font:600 .75rem/1.3 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}"
+    },
+    {
+      "name": "Message slip",
+      "kind": "card",
+      "description": "Empty/error state printed on a paper slip with perforation and a gunmetal action.",
+      "html": "<div class=\"ds-msg\"><h2>Can't load tickets</h2><p>Start the server, then retry.</p><button>Retry</button></div>",
+      "css": ".ds-msg{position:relative;width:360px;padding:18px 20px 22px;border-radius:4px;background:#fbfbf8;color:#1c1e20;box-shadow:0 2px 2px rgb(0 0 0/.08),0 6px 14px rgb(0 0 0/.13);font:400 .875rem/1.5 system-ui,sans-serif}.ds-msg::after{content:\"\";position:absolute;left:8px;right:8px;bottom:7px;border-top:1px dashed rgb(28 30 32/.3)}.ds-msg h2{margin:0 0 6px;font:600 1.1875rem/1.25 system-ui,sans-serif}.ds-msg p{margin:0}.ds-msg button{margin-top:12px;height:32px;padding:0 14px;border:0;border-radius:4px;background:#23272b;color:#f2f3f4;cursor:pointer;font:inherit}.ds-msg button:hover{background:#2f3439}.ds-msg button:focus-visible{outline:2px solid #23272b;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Kitchen Ticket Rail",
+    "overview": "Every ticket is a thermal slip clipped to a steel rail above its current station. The rail reads left to right like a line in a working kitchen: classify through done, ten stations under one steel bar. The expo end, the Needs-you strip, sits above the rail and holds only what is waiting on the human, each slip printing the exact ask in thermal red.\n\nThe system is dense and operational (Operate mode): a developer glances at it from a terminal-side tab. Chrome is gunmetal and stainless, quiet and cool; the only warm, saturated marks are the kitchen-display timer colours and thermal red. Paper is a single off-white for every slip, the receipt panel and the list sheet. Data is printed in mono; chrome speaks in system sans.\n\nIt refuses the neutral kanban: no white cards on grey with an indigo accent, no coloured column headers, no per-type card colours.",
+    "keyCharacteristics": [
+      "One thermal-paper colour for every slip, receipt and list sheet.",
+      "Slips hang flush from a flat steel rail bar by small flat dark clips; perforated (dashed) bottom edge.",
+      "Ticket time ages green to amber to red like a kitchen display.",
+      "Thermal red is reserved for things that need the human or have gone wrong.",
+      "Slips slide to their new station (FLIP) when events land."
+    ],
+    "rules": [
+      {
+        "name": "The Thermal Red Rule",
+        "body": "Red means a human is needed or something went wrong: needs-you, failure, late, P1. Never decorative, never brand, never chrome, never a hover.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal-Only Colour Rule",
+        "body": "Hue appears only in timers, status lines, counts, severity and PR chips, progress notches and the live dot. Surfaces, headers and type tags stay ink, steel and paper.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Paper Rule",
+        "body": "Every printed surface is thermal paper. No per-type, per-repo or per-station slip colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Printer Rule",
+        "body": "Mono only for printed data: ids, times, counts, paths, repos, status heads, stage lines. Headings, buttons, labels and prose are sans.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Steel Rule",
+        "body": "The rail bar and clips are flat colour. No gradients, bevels or metallic sheen.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do print every slip, receipt and sheet on thermal paper (#fbfbf8) with print ink.",
+      "Do carry ticket age in the timer chip only, stepping fresh to aging to late at the data model's thresholds.",
+      "Do hang rail slips flush from the rail bar with the flat rail-steel clip, and end every slip with the dashed perforation.",
+      "Do FLIP moved slips to their new station (420ms) and respect reduced motion.",
+      "Do use inline 16px SVG icons (1.5 stroke, round caps, currentColor) for every status mark.",
+      "Do derive muted text by mixing ink 72% into its surface."
+    ],
+    "donts": [
+      "Don't use thermal red for anything that is not needs-you, failure, late or P1.",
+      "Don't colour slips, column headers, or type tags by type, repo or station.",
+      "Don't set headings, buttons or prose in mono, or ids, times and paths in sans.",
+      "Don't add gradients, bevels or sheen to the rail bar or clips.",
+      "Don't build the neutral kanban: white cards on grey with an indigo accent.",
+      "Don't use glyph or emoji icons for status."
+    ]
+  }
+}

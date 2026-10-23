@@ -1,0 +1,10 @@
+{
+  "name": "ticket-to-ship",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dashboard": "node dashboard/server.mjs",
+    "demo": "node dashboard/server.mjs --demo",
+    "test": "node --test"
+  }
+}
