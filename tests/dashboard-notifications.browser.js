@@ -51,5 +51,10 @@ async page => {
   check(await page.locator("#receipt-title").innerText() === "TEST-1", "Request notification must open its ticket in List view");
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("tab", { name: "Rail", exact: true }).click();
+  for (let i = 0; i < 105; i++) events.push({ ticket: `BURST-${i}`, title: "Fake burst ticket", stage: "implement", status: "start", ts: "2026-01-01T10:04:00Z" });
+  await page.evaluate(() => window.testStream.dispatchEvent(new Event("change")));
+  await page.locator('#updates-list button[data-ticket="BURST-0"]').waitFor();
+  check(await page.locator("#updates-list button").count() === 100, "Recent notifications must stay bounded in a long-running tab");
+  check(await page.locator('#updates-list button[data-ticket="TEST-1"]').count() === 0, "Oldest notifications must be pruned first");
   return "PASS: single ping, persistent source, concurrent cards, direct open, immutable reasons, no duplicate reload";
 }

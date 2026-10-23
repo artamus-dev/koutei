@@ -189,13 +189,15 @@ function ingest(events) {
   const updates = next.filter((t) => changed.has(t.id) || added.has(t.id));
   if (updates.length) {
     $("#updates").hidden = false;
-    $("#updates-list").prepend(...updates.map((t) => h("li", {},
+    const list = $("#updates-list");
+    list.prepend(...updates.map((t) => h("li", {},
       h("button", { type: "button", dataset: { ticket: t.id, scope: "updates" } },
         h("span", { class: "slip-id" }, t.id),
         h("span", { class: "update-title" }, t.title || "Untitled ticket"),
         h("span", { class: "update-reason" }, `${stationOf(t)} · ${statusWord(t)}${t.needsDetail || t.detail ? `: ${t.needsDetail || t.detail}` : ""}`),
         h("time", { datetime: t.updated, class: "mono" }, fmtClock(t.updated)),
         h("span", { class: "update-open" }, "Open card")))));
+    while (list.children.length > 100) list.lastElementChild.remove();
     $("#announcer").textContent = updates.map(ariaName).join(". ");
   }
 }
