@@ -142,8 +142,35 @@ const jira = (args, env = {}, input) =>
     input,
   });
 
-const last = (r) => r.lines[r.lines.length - 1];
 
+T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) => {
+  const ctx = mkCtx(t);
+  const bin = path.join(ctx.dir, "review-bin");
+  fs.mkdirSync(bin);
+  function fake(name, body) {
+    const file = path.join(bin, name);
+    fs.writeFileSync(file, "#!/usr/bin/env bash\n" + body + "\n", { mode: 0o755 });
+  }
+  fake("git", 'case "$1 $2" in "rev-parse --show-toplevel") echo "$REVIEW_ROOT";; "rev-parse --absolute-git-dir") echo "$REVIEW_ROOT/meta";; "merge-base "*) echo abc;; "diff --name-only") echo changed.js;; esac');
+  fake("ocr", 'echo ocr >> "$REVIEW_ROOT/calls"; echo \'{"reviewable_files":[]}\'');
+  fake("coderabbit", 'echo coderabbit >> "$REVIEW_ROOT/calls"; exit 1');
+  fake("codex", 'echo codex >> "$REVIEW_ROOT/calls"; while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then shift; out=$1; fi; shift; done; cat > "$REVIEW_ROOT/prompt"; [ "${FAIL_CODEX:-0}" = 1 ] && exit 1; echo \'{"verdict":"pass","findings":[],"notes":""}\' > "$out"');
+  const script = fwd(path.join(ROOT, "skills/ticket/scripts/crossreview.sh"));
+  const bashEnv = path.join(ctx.dir, "bash-env");
+  fs.writeFileSync(bashEnv, 'export PATH="$(cd "$REVIEW_BIN" && pwd):$PATH"\n');
+  const env = { BASH_ENV: fwd(bashEnv), REVIEW_BIN: fwd(bin), REVIEW_ROOT: fwd(ctx.dir), SKIP_CODERABBIT: "1" };
+  fs.mkdirSync(path.join(ctx.dir, "meta/crossreview"), { recursive: true });
+  fs.writeFileSync(path.join(ctx.dir, "meta/crossreview/coderabbit-findings.jsonl"), "stale findings");
+  const skipped = sh(ctx, script, ["main"], { env });
+  assert.equal(skipped.code, 0, skipped.stderr);
+  assert.match(skipped.stderr, /CodeRabbit skipped/);
+  assert.deepEqual(fs.readFileSync(path.join(ctx.dir, "calls"), "utf8").trim().split(/\r?\n/), ["ocr", "ocr", "codex"]);
+  assert.equal(fs.readFileSync(path.join(ctx.dir, "meta/crossreview/coderabbit-findings.jsonl"), "utf8"), "");
+  assert.equal(sh(ctx, script, ["main"], { env: { ...env, FAIL_CODEX: "1" } }).code, 2, "Codex failure still blocks");
+  assert.equal(sh(ctx, script, ["main"], { env: { ...env, SKIP_CODERABBIT: "0" } }).code, 2, "CodeRabbit failure blocks when enabled");
+});
+
+const last = (r) => r.lines[r.lines.length - 1];
 T("Jira checkpoints resolve supported transitions and repeated events do not transition twice", async (t) => {
   const ctx = mkCtx(t);
   let status = "To Do";
