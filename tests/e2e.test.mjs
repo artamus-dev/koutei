@@ -453,8 +453,11 @@ T("feature ticket goes from Jira to staging", { timeout: 120000 }, (t) => {
   assert.equal(st.code, 0, st.stderr);
   assert.equal(last(st), "https://jenkins.acme.test/job/app/42/");
   const stagingEvents = readEvents(ctx, TICKET).filter((e) => e.stage === "staging");
-  assert.deepEqual(stagingEvents.map((e) => e.status), ["wait", "ok"]);
-  assert.equal(stagingEvents[1].link, "https://jenkins.acme.test/job/app/42/");
+  assert.deepEqual(stagingEvents.map((e) => e.status), ["needs", "wait", "wait", "ok"]);
+  assert.match(stagingEvents[2].detail, /Staging deploy pending/);
+  assert.ok(stagingEvents[2].detail.includes(MERGE_SHA.slice(0, 7)));
+  assert.equal(stagingEvents[2].link, "https://ci.test/deploy-staging");
+  assert.equal(stagingEvents.at(-1).link, "https://jenkins.acme.test/job/app/42/");
 
   record(ctx, TICKET, "done", "ok", "Ready to test in staging");
 
@@ -552,12 +555,28 @@ T("--no-approval merges on green checks alone", (t) => {
 });
 
 // 4. Staging
+T("a merged PR hands the card to staging verification with a resume command", (t) => {
+  for (const sequence of [[snap({ reviews: [review("a", "APPROVED", HEAD_A)] })], [snap({ state: "MERGED", mergeCommit: { oid: MERGE_SHA } })]]) {
+    const { r, events } = gate(t, sequence);
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(last(r), MERGE_SHA);
+    const [ticket] = fold(events);
+    assert.equal(ticket.stage, "staging");
+    assert.equal(ticket.status, "needs");
+    assert.match(ticket.detail, /Start staging verification/);
+    assert.ok(ticket.detail.includes(`TICKET=${ticket.id}`));
+    assert.match(ticket.detail, /wait-staging\.sh' /);
+    assert.ok(ticket.detail.includes(MERGE_SHA));
+  }
+});
+
 T("staging reports a failed deploy with its link", (t) => {
   const { r, events } = staging(t, [[run("deploy-staging", "completed", "failure", "https://jenkins.acme.test/job/app/43/")]]);
   assert.equal(r.code, 1);
   assert.equal(last(r), "https://jenkins.acme.test/job/app/43/");
   assert.equal(events.at(-1).status, "fail");
   assert.equal(events.at(-1).link, "https://jenkins.acme.test/job/app/43/");
+  assert.match(events.at(-1).detail, /Inspect the deploy logs.*retry/i);
 });
 
 T("staging link points at the failing run when several checks match", (t) => {
@@ -571,7 +590,19 @@ T("staging times out and asks for help when no deploy check appears", (t) => {
   assert.equal(r.code, 2);
   assert.equal(events.at(-1).status, "needs");
   assert.match(events.at(-1).detail, /No deploy check/);
+  assert.match(events.at(-1).detail, /STAGING_CHECK.*restart/i);
   assert.match(r.stderr, /STAGING_CHECK/);
+});
+
+T("a pending staging deploy times out with its logs and a restart action", (t) => {
+  const { r, events } = staging(t, [[run("deploy-staging", "in_progress", null, "https://ci.test/running")]]);
+  assert.equal(r.code, 2);
+  const [ticket] = fold(events);
+  assert.equal(ticket.stage, "staging");
+  assert.equal(ticket.status, "needs");
+  assert.match(ticket.detail, /Deploy check still pending.*Inspect the deploy logs.*restart/i);
+  assert.equal(ticket.stages.staging.link, "https://ci.test/running");
+  assert.equal(ticket.stagingUrl, "");
 });
 
 T("STAGING_CHECK matches a custom deploy check name", (t) => {

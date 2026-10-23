@@ -7,7 +7,12 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-ev() { [ -z "${TICKET:-}" ] || "$here/event.sh" "$TICKET" staging "$@"; }
+last=
+ev() {
+  [ -n "${TICKET:-}" ] && [ "$*" != "$last" ] || return 0
+  last="$*"
+  "$here/event.sh" "$TICKET" staging "$@"
+}
 
 sha=${1:?usage: wait-staging.sh <commit-sha> [--timeout MINUTES]}
 timeout=60
@@ -28,12 +33,19 @@ while :; do
 
   echo "$(date '+%H:%M:%S') staging=$status" >&2
   case $status in
-    deployed) ev ok "Deployed to staging" "link=$url"; echo "$url"; exit 0 ;;
-    failed) ev fail "Staging deploy failed" "link=$url"; echo "$url"; exit 1 ;;
+    deployed) ev ok "Deployed ${sha:0:7} to staging; ready to test" "link=$url"; echo "$url"; exit 0 ;;
+    failed) ev fail "Staging deploy failed for ${sha:0:7}. Inspect the deploy logs, fix the failure, then retry staging verification." "link=$url"; echo "$url"; exit 1 ;;
+    pending) ev wait "Staging deploy pending for ${sha:0:7}; waiting for completion" "link=$url" ;;
   esac
   [ "$(date +%s)" -ge "$deadline" ] && {
-    echo "Timed out after ${timeout}m (last: $status). No check matching /$re/i? Set STAGING_CHECK." >&2
-    ev needs "No deploy check matching /$re/i after ${timeout}m (last: $status)"
+    if [ "$status" = missing ]; then
+      detail="No deploy check matching /$re/i for ${sha:0:7} after ${timeout}m. Check the deployment pipeline and STAGING_CHECK, then restart staging verification."
+      ev needs "$detail"
+    else
+      detail="Deploy check still pending for ${sha:0:7} after ${timeout}m. Inspect the deploy logs, then restart staging verification."
+      ev needs "$detail" "link=$url"
+    fi
+    echo "$detail" >&2
     exit 2
   }
   sleep "$interval"

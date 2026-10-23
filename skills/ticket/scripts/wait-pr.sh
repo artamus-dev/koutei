@@ -13,6 +13,14 @@ ev() { # status detail: records only when the state changes
   "$here/event.sh" "$TICKET" merge "$1" "$2" "pr=$url"     "data={\"ci\":\"${ci:-}\",\"review\":\"${review:-}\",\"mergeable\":\"${mergeable:-}\",\"draft\":\"${draft:-}\"}"
 }
 
+merged() {
+  ev ok "$1"
+  if [ -n "${TICKET:-}" ]; then
+    "$here/event.sh" "$TICKET" staging needs "detail=Start staging verification: TICKET=$TICKET bash '$here/wait-staging.sh' $sha" "pr=$url"
+  fi
+  echo "$sha"
+}
+
 pr=${1:?usage: wait-pr.sh <pr> [--merge] [--no-approval] [--timeout MINUTES]}
 shift
 merge=0 approval=1 timeout=120 interval=${POLL_SECONDS:-60}
@@ -55,7 +63,7 @@ while :; do
   echo "$(date '+%H:%M:%S') state=$state draft=$draft ci=$ci review=$review mergeable=$mergeable" >&2
 
   case $state in
-    MERGED) sha=$(gh pr view "$url" --json mergeCommit --jq .mergeCommit.oid); ev ok "Merged ${sha:0:7}"; echo "$sha"; exit 0 ;;
+    MERGED) sha=$(gh pr view "$url" --json mergeCommit --jq .mergeCommit.oid); merged "Merged ${sha:0:7}"; exit 0 ;;
     CLOSED) echo "PR closed without merge" >&2; ev needs "PR closed without merge"; exit 1 ;;
   esac
   [ "$ci" = failed ] && { gh pr checks "$url" >&2 || true; ev fail "A required check failed"; exit 1; }
@@ -79,8 +87,7 @@ while :; do
     (cd / && gh pr merge "$url" -R "$repo" --squash --delete-branch --match-head-commit "$head") \
       || { ev fail "Merge refused: the PR head changed or GitHub rejected the merge"; exit 1; }
     sha=$(gh pr view "$url" --json mergeCommit --jq .mergeCommit.oid)
-    ev ok "Squash-merged ${sha:0:7}, branch deleted"
-    echo "$sha"
+    merged "Squash-merged ${sha:0:7}, branch deleted"
     exit 0
   fi
 
