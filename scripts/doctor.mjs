@@ -32,7 +32,7 @@ async function reachable(transport) {
         shell: process.platform === "win32",
       });
       const timer = setTimeout(() => finish(false), timeout);
-      function finish(ok) { clearTimeout(timer); child.kill(); resolve(ok); }
+      function finish(ok) { clearTimeout(timer); child.stdin.end(); child.kill(); resolve(ok); }
       child.on("error", () => finish(false));
       child.on("exit", () => finish(false));
       child.stdin.on("error", () => finish(false));
@@ -113,5 +113,6 @@ if (!slack && Array.isArray(servers)) {
     if (await reachable(server.transport || {})) { slack = true; break; }
   }
 }
-report("Slack connector or webhook", slack ? "ok" : "missing", "Connect Slack in your agent or set SLACK_WEBHOOK_URL (see README.md#chat-slack-teams)");
+// App-owned connectors are visible to the host agent, not this terminal process.
+report("Slack connector or webhook", slack ? "ok" : "missing", "Verify your agent's Slack app connector, or set SLACK_WEBHOOK_URL (see README.md#chat-slack-teams)", false);
 process.exitCode = failed ? 1 : 0;

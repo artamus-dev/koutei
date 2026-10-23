@@ -100,8 +100,8 @@ test("a configured but unreachable MCP is a required failure", t => {
   assert.match(result.stdout, /missing \[required\] Codex Atlassian MCP.*credentials/);
 });
 
-test("doctor fails when neither Slack connector nor webhook is available", t => {
+test("an undetected Slack connector is optional because app connectors are host-owned", t => {
   const result = fixture(t).run({ SLACK_WEBHOOK_URL: "" });
-  assert.equal(result.status, 1);
-  assert.match(result.stdout, /missing \[required\] Slack connector or webhook/);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /missing \[optional\] Slack connector or webhook.*Slack app connector/);
 });

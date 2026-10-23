@@ -115,6 +115,9 @@ Claude Code and Codex, and Slack connector or webhook, with fixes for failures.
 `/ticket` runs it before fetching or classifying work and stops on any required
 failure. CodeRabbit and its login are optional while review is skipped; use
 `SKIP_CODERABBIT=0 npm run doctor` when enabling it.
+Slack is optional because standalone commands cannot inspect agent-owned app
+connectors. An undetected Slack connection prints a fix; verify it in your agent
+or configure `SLACK_WEBHOOK_URL` before requesting review.
 
 Doctor does not install tools, edit configuration, or log you in. It runs status
 commands and MCP health handshakes (which can contact configured servers), never
