@@ -193,7 +193,7 @@ function ingest(events) {
       h("button", { type: "button", dataset: { ticket: t.id, scope: "updates" } },
         h("span", { class: "slip-id" }, t.id),
         h("span", { class: "update-title" }, t.title || "Untitled ticket"),
-        h("span", { class: "update-reason" }, `${stationOf(t)} · ${statusWord(t)}${t.detail ? `: ${t.detail}` : ""}`),
+        h("span", { class: "update-reason" }, `${stationOf(t)} · ${statusWord(t)}${t.needsDetail || t.detail ? `: ${t.needsDetail || t.detail}` : ""}`),
         h("time", { datetime: t.updated, class: "mono" }, fmtClock(t.updated)),
         h("span", { class: "update-open" }, "Open card")))));
     $("#announcer").textContent = updates.map(ariaName).join(". ");

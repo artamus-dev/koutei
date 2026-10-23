@@ -41,5 +41,15 @@ async page => {
   await page.evaluate(() => window.testStream.dispatchEvent(new Event("change")));
   await page.waitForTimeout(300);
   check(await page.locator("#updates-list button").count() === 3, "Unchanged reload must not duplicate notifications");
+  events.push({ ticket: "TEST-1", stage: "request", status: "needs", data: { id: "fake-question", kind: "answer" }, detail: "Choose a fake region <script>unsafe()</script>", ts: "2026-01-01T10:03:00Z" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("tab", { name: "List", exact: true }).click();
+  await page.evaluate(() => window.testStream.dispatchEvent(new Event("change")));
+  await page.waitForFunction(() => document.querySelectorAll("#updates-list button").length === 4);
+  check((await first.innerText()).includes("Answer: Choose a fake region <script>unsafe()</script>"), "Request notification must show the actionable reason as plain text");
+  await first.click();
+  check(await page.locator("#receipt-title").innerText() === "TEST-1", "Request notification must open its ticket in List view");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("tab", { name: "Rail", exact: true }).click();
   return "PASS: single ping, persistent source, concurrent cards, direct open, immutable reasons, no duplicate reload";
 }
