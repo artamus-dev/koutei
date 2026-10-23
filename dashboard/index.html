@@ -119,6 +119,18 @@ code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
 main { padding: 0 16px 28px; }
 
+/* Persistent sources for live update pings */
+.updates { margin-top: 12px; }
+.updates h2 { margin: 0 0 8px; font: 600 var(--fs-4)/1.2 var(--sans); }
+.updates ol { margin: 0; padding: 0; list-style: none; max-height: 220px; overflow-y: auto; background: var(--paper); }
+.updates button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--panel); background: transparent; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.updates button:hover, .updates button.selected { background: var(--panel); }
+.update-title { flex: 1 1 180px; }
+.update-reason { flex: 1 1 260px; }
+.updates time { font-size: var(--fs-1); }
+.update-open { text-decoration: underline; text-underline-offset: 3px; }
+.updates button:focus-visible { outline-offset: -2px; }
+
 /* Needs you strip */
 .needs-strip { margin-top: 12px; padding: 10px 12px 6px; border-radius: 8px; background: var(--panel); }
 .needs-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -434,6 +446,10 @@ tbody tr.selected { background: rgb(28 30 32 / .09); }
 </div>
 
 <main id="main">
+  <section class="updates" id="updates" aria-labelledby="updates-h" hidden>
+    <h2 id="updates-h">Recent updates</h2>
+    <ol id="updates-list" aria-label="Update notifications"></ol>
+  </section>
   <section class="needs-strip" id="needs" aria-labelledby="needs-h" hidden>
     <div class="needs-head"><h2 id="needs-h">Needs you</h2><span class="count count-red" id="needs-count">0</span></div>
     <div class="needs-row" id="needs-row"></div>
