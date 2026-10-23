@@ -109,6 +109,27 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
 
 ## Usage
 
+Check your setup from a terminal with `node scripts/doctor.mjs` or `npm run doctor`.
+Doctor reports each CLI, login, skill installation, Atlassian MCP connection for
+Claude Code and Codex, and Slack connector or webhook, with fixes for failures.
+`/ticket` runs it before fetching or classifying work and stops on any required
+failure. CodeRabbit and its login are required by default, matching standalone
+`crossreview.sh`. Use `SKIP_CODERABBIT=1 npm run doctor` when skipping its review;
+`/ticket` passes this flag while its CodeRabbit review is skipped.
+Slack is optional because standalone commands cannot inspect agent-owned app
+connectors. An undetected Slack connection prints a fix; verify it in your agent
+or configure `SLACK_WEBHOOK_URL` before requesting review.
+
+Doctor does not install tools, edit configuration, or log you in. It runs status
+commands and MCP health handshakes (which can contact configured servers), never
+ticket or chat writes. Claude Code must be installed for its `claude mcp get`
+health check. Codex MCP checks support stdio and Streamable HTTP; HTTP servers
+must have usable configured headers or a bearer-token environment variable.
+OAuth managed only inside Codex cannot be used by the standalone handshake;
+doctor reports that connection as missing with a credential/transport fix.
+Skills are checked in each agent's skills directory, with shared `~/.agents/skills`
+also accepted for Codex. `CODEX_HOME` and `CLAUDE_CONFIG_DIR` are respected.
+
 ### Start from a ticket
 
 ![Start with one line: paste a ticket, the agent works the rail, you review and test](docs/images/paste-a-ticket.png)

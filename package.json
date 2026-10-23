@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "doctor": "node scripts/doctor.mjs",
     "dashboard": "node dashboard/server.mjs",
     "demo": "node dashboard/server.mjs --demo",
     "test": "node --test"
