@@ -7,11 +7,19 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { PATHS, STAGE_LABELS } from '../../../dashboard/fold.js';
 
+let lock;
 try {
   const [ticket, type, ...args] = process.argv.slice(2);
   if (!ticket || !PATHS[type]) throw new Error('Usage: stages.mjs <ticket> <feature|bug|spike|investigate> [--all | --skip stage ...]');
   const options = ['review', 'evidence', 'ask', 'merge', 'staging'].filter(s => PATHS[type].includes(s));
   const file = path.join(process.env.KOUTEI_HOME || path.join(os.homedir(), '.koutei'), 'events', ticket.replace(/[^A-Za-z0-9._-]/g, '_') + '.jsonl');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  try { fs.mkdirSync(file + '.stages-lock'); }
+  catch (error) {
+    if (error.code === 'EEXIST') throw new Error(`Stage choices are busy: retry after the other run finishes. If no stages.mjs process is running, remove ${file}.stages-lock and retry.`);
+    throw error;
+  }
+  lock = file + '.stages-lock';
   const read = () => fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).map(JSON.parse) : [];
   let events = read();
   let choice = events.find(e => e.ticket === ticket && e.data?.stageChoices)?.data.stageChoices;
@@ -21,7 +29,8 @@ try {
     const result = spawnSync(bash, [script, ticket, stage, status, detail, ...extra], { encoding: 'utf8' });
     if (result.error || result.status !== 0) throw new Error(result.error?.message || result.stderr);
     events = read();
-    if (!events.some(e => e.stage === stage && e.status === status && e.detail === detail)) throw new Error(`Could not persist ${stage} event`);
+    const saved = events.filter(e => e.ticket === ticket && e.stage === stage).at(-1);
+    if (saved?.status !== status || saved.detail !== detail) throw new Error(`Could not persist ${stage} event`);
   };
   if (!choice && args.length) {
     if (!(args[0] === '--all' && args.length === 1) && !(args[0] === '--skip' && args.length > 1 && args.slice(1).every(s => options.includes(s)))) {
@@ -35,8 +44,10 @@ try {
   if (choice) {
     if (choice.type !== type || !Array.isArray(choice.skipped) || choice.skipped.some(s => !options.includes(s))) throw new Error('Saved stage choices do not match the classified work type');
     for (const stage of choice.skipped) {
-      if (events.filter(e => e.stage === stage).at(-1)?.status !== 'skip') {
-        emit(stage, 'skip', stage === 'staging' && choice.skipped.includes('merge') ? 'User skipped staging because the user skipped merge' : `User skipped ${STAGE_LABELS[stage]}`);
+      const detail = stage === 'staging' && choice.skipped.includes('merge') ? 'User skipped staging because the user skipped merge' : `User skipped ${STAGE_LABELS[stage]}`;
+      const latest = events.filter(e => e.ticket === ticket && e.stage === stage).at(-1);
+      if (latest?.status !== 'skip' || latest.detail !== detail) {
+        emit(stage, 'skip', detail);
       }
     }
   }
@@ -44,4 +55,6 @@ try {
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
+} finally {
+  if (lock) fs.rmdirSync(lock);
 }

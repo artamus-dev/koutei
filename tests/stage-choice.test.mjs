@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,6 +33,23 @@ test('stage choices survive resume and keep user skips visible', (t) => {
   const count = restored.length;
   cli();
   assert.equal(fs.readFileSync(path.join(home, 'events/KO-10.jsonl'), 'utf8').trim().split('\n').length, count, 'resume is idempotent');
+});
+
+test('concurrent choices cannot save conflicting skips', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'stage-choice-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const env = { ...process.env, KOUTEI_HOME: home, JIRA_PROVIDER: 'mock' };
+  const choose = (stage) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['skills/ticket/scripts/stages.mjs', 'RACE', 'feature', '--skip', stage], { env });
+    child.on('error', reject);
+    child.on('exit', code => resolve(code));
+  });
+  const results = await Promise.all([choose('review'), choose('evidence')]);
+  assert.ok(results.includes(0));
+  const events = fs.readFileSync(path.join(home, 'events/RACE.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  const choices = events.filter(e => e.data?.stageChoices);
+  assert.equal(choices.length, 1);
+  assert.deepEqual(events.filter(e => e.status === 'skip').map(e => e.stage), choices[0].data.stageChoices.skipped);
 });
 
 test('only applicable stages are offered and all stages preserves each work type path', (t) => {
