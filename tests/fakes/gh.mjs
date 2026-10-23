@@ -53,7 +53,22 @@ function unsupported() {
   code = 2;
 }
 
+// review-duty mode: state.prs maps PR number -> PR object, so several PRs can coexist.
+const prOf = (url) => state.prs?.[String(url || "").match(/\/pull\/(\d+)/)?.[1]];
+
 function main() {
+  if (group === "pr" && sub === "view" && state.prs) {
+    const pr = prOf(argv[2]);
+    if (!pr) return unsupported();
+    pr.views = (pr.views || 0) + 1;
+    const head = pr.movedHead && pr.views > pr.movesAfterViews ? pr.movedHead : pr.headRefOid;
+    return emit(pick({ ...pr, headRefOid: head }, (opt("--json") || "").split(",").filter(Boolean)));
+  }
+  if (group === "repo" && sub === "clone") {
+    const r = spawnSync("git", ["clone", "-q", state.cloneUrl, argv[3]], { encoding: "utf8" });
+    if (r.status !== 0) err(r.stderr);
+    return (code = r.status);
+  }
   if (group === "pr" && sub === "view") {
     const names = (opt("--json") || "").split(",").filter(Boolean);
     let snap;
@@ -101,6 +116,23 @@ function main() {
   if (group === "api") {
     const p = argv[1] || "";
     let m;
+    if (p === "user") return emit({ login: state.me || "me" });
+    if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/reviews\/(\d+)\/dismissals$/))) {
+      (state.dismissed ||= []).push({ pr: Number(m[1]), review: Number(m[2]), fields: Object.fromEntries(fields) });
+      return emit({ id: Number(m[2]), state: "DISMISSED" });
+    }
+    if (p.startsWith("search/issues")) return emit({ items: (state.searchItems || []).map((html_url) => ({ html_url })) });
+    if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/files$/))) return emit(state.prs?.[m[1]]?.files || []);
+    if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/reviews$/)) && opt("--method", "-X") === "POST") {
+      const body = JSON.parse(fs.readFileSync(0, "utf8"));
+      if (state.reject422 && body.comments?.length) {
+        err("gh: Unprocessable Entity (HTTP 422): pull_request_review_thread.line must be part of the diff\n");
+        return (code = 1);
+      }
+      (state.postedReviews ||= []).push({ pr: Number(m[1]), ...body });
+      const id = state.postedReviews.length;
+      return emit({ id, html_url: `https://github.com/${repoOf()}/pull/${m[1]}#pullrequestreview-${id}` });
+    }
     if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews/))) return emit(polled()?.reviews || []);
     if ((m = p.match(/^repos\/[^/]+\/[^/]+\/commits\/[^/]+\/check-runs/))) {
       const runs = state.checkRunsSequence || [];

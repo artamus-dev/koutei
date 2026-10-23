@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local, read-only dashboard server. Usage: node dashboard/server.mjs [--demo] [--port N]
+// Local, read-only dashboard server. Usage: node dashboard/server.mjs [--demo] [--port N] [--page FILE]
 import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
@@ -19,6 +19,12 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 const host = process.env.HOST || "127.0.0.1";
 
 const dashDir = path.dirname(fileURLToPath(import.meta.url));
+const pageIdx = args.findIndex((a) => a === "--page" || a.startsWith("--page="));
+const page = pageIdx < 0 ? "index.html" : args[pageIdx].includes("=") ? args[pageIdx].split("=")[1] : args[pageIdx + 1];
+if (!/^[\w.-]+\.html$/.test(page) || !fs.existsSync(path.join(dashDir, page))) {
+  console.error(`ticket-to-ship dashboard: invalid page "${page}"`);
+  process.exit(2);
+}
 const home = process.env.TICKET_TO_SHIP_HOME || path.join(os.homedir(), ".ticket-to-ship");
 const eventsDir = path.join(home, "events");
 if (!demo) fs.mkdirSync(eventsDir, { recursive: true });
@@ -26,8 +32,8 @@ if (!demo) fs.mkdirSync(eventsDir, { recursive: true });
 const HTML = "text/html; charset=utf-8";
 const JS = "text/javascript; charset=utf-8";
 const STATIC = {
-  "/": ["index.html", HTML],
-  "/index.html": ["index.html", HTML],
+  "/": [page, HTML],
+  "/index.html": [page, HTML],
   "/app.js": ["app.js", JS],
   "/fold.js": ["fold.js", JS],
 };
@@ -118,7 +124,7 @@ if (demo) {
 
 server.listen(port, host, () => {
   const { port: actual } = server.address();
-  console.log(`ticket-to-ship dashboard: http://${host}:${actual} (${demo ? "demo data" : `events: ${eventsDir}`})`);
+  console.log(`ticket-to-ship dashboard: http://${host}:${actual} (${demo ? "demo data" : `events: ${eventsDir}`})${page === "index.html" ? "" : ` page: ${page}`}`);
 });
 
 function shutdown() {
