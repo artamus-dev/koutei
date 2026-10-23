@@ -32,7 +32,7 @@ ${Object.entries(sections).map(([key, title]) => `<section><h2>${title}</h2><p>$
   const file = path.join(dir, name);
   // Publish only a complete report; an interrupted write keeps the previous report.
   const temporary = `${file}.${process.pid}.tmp`;
-  try { fs.writeFileSync(temporary, body, { flag: "wx" }); fs.renameSync(temporary, file); }
+  try { fs.writeFileSync(temporary, body, { flag: "wx", mode: 0o600 }); fs.renameSync(temporary, file); }
   finally { fs.rmSync(temporary, { force: true }); }
   console.log(JSON.stringify({ path: file, link: `/reports/${name}` }));
 } catch (error) {

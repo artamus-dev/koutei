@@ -17,6 +17,7 @@ test("report CLI writes standalone escaped HTML or the same findings as Markdown
   assert.equal(html.status, 0, html.stderr);
   assert.equal(JSON.parse(html.stdout).link, "/reports/ARCH-31.html");
   const body = fs.readFileSync(path.join(home, "reports/ARCH-31.html"), "utf8");
+  if (process.platform !== "win32") assert.equal(fs.statSync(path.join(home, "reports/ARCH-31.html")).mode & 0o777, 0o600);
   assert.match(body, /<!doctype html>/i);
   assert.match(body, /&lt;script&gt;/);
   assert.doesNotMatch(body, /<script|<link|<img|https?:\/\//i);
