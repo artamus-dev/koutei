@@ -58,7 +58,7 @@ test('only applicable stages are offered and all stages preserves each work type
   const expected = {
     feature: ['review', 'evidence', 'ask', 'merge', 'staging'],
     bug: ['review', 'evidence', 'ask', 'merge', 'staging'],
-    spike: ['ask'],
+    spike: [],
     investigate: [],
   };
   for (const [type, options] of Object.entries(expected)) {
