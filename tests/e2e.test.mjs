@@ -810,7 +810,7 @@ const UI_SKIP =
       ? "playwright-cli not available"
       : false);
 
-test("dashboard page renders the demo board without console errors", { skip: UI_SKIP, timeout: 60000 }, async (t) => {
+test("dashboard renders and sidebar backdrop preserves dismissal and focus", { skip: UI_SKIP, timeout: 60000 }, async (t) => {
   const ctx = mkCtx(t);
   const srv = await startServer(ctx, ["--demo"]);
   const session = `-s=tts-e2e-${process.pid}`;
@@ -821,6 +821,9 @@ test("dashboard page renders the demo board without console errors", { skip: UI_
     let text = "";
     for (const end = Date.now() + 10000; Date.now() < end && !text.includes("PAY-412"); await sleep(300)) text = pw("--raw", "eval", "document.body.innerText").stdout;
     assert.match(text, /PAY-412/);
+    const sidebar = pw("run-code", `--filename=${fwd(path.join(ROOT, "tests", "sidebar.browser.js"))}`);
+    assert.equal(sidebar.status, 0, sidebar.stdout + sidebar.stderr);
+    assert.match(sidebar.stdout, /PASS: dark backdrop/);
     const consoleOut = pw("console", "error").stdout;
     assert.match(consoleOut, /Errors: 0/, consoleOut);
   } finally {
