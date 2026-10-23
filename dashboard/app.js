@@ -252,17 +252,20 @@ function ingest(events) {
 /* Signature motion */
 function captureRects() {
   const m = new Map();
-  for (const el of document.querySelectorAll("#rail .slip[data-ticket]")) m.set(el.dataset.ticket, el.getBoundingClientRect());
+  for (const el of document.querySelectorAll("#rail .slip[data-ticket]")) m.set(el.dataset.ticket, { rect: el.getBoundingClientRect(), dip: getComputedStyle(el).borderTopColor });
   return m;
 }
+// Slips slide to their new station, and the dip band at their top deepens to the new station's indigo.
 function flip(rects) {
   if (reducedMotion()) return;
   for (const el of document.querySelectorAll("#rail .slip[data-ticket]")) {
     const old = rects.get(el.dataset.ticket);
     if (!old) continue;
     const now = el.getBoundingClientRect();
-    const dx = old.left - now.left;
-    const dy = old.top - now.top;
+    const dip = getComputedStyle(el).borderTopColor;
+    if (old.dip !== dip) el.animate([{ borderTopColor: old.dip }, { borderTopColor: dip }], { duration: 700, delay: 200, easing: "ease-in-out", fill: "backwards" });
+    const dx = old.rect.left - now.left;
+    const dy = old.rect.top - now.top;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
     el.style.zIndex = "6";
     const anim = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" });
@@ -291,12 +294,16 @@ function slipBase(t, scope, children) {
   }, children);
 }
 
+const statusOf = (t) => (t.needsYou ? "needs" : t.status);
+
+function stamp(t) {
+  const status = statusOf(t);
+  return h("span", { class: `stamp st-${status}` }, statusIcon(status), h("span", { class: "st-word" }, statusWord(t)));
+}
+
 function statusLine(t) {
-  const status = t.needsYou ? "needs" : t.status;
   const detail = t.needsDetail || t.detail;
-  return h("span", { class: `status-line st-${status}` },
-    h("span", { class: "st-head" }, statusIcon(status), h("span", { class: "st-word" }, statusWord(t))),
-    detail && h("span", { class: "st-detail" }, detail));
+  return h("span", { class: `status-line st-${statusOf(t)}` }, stamp(t), detail && h("span", { class: "st-detail" }, detail));
 }
 
 function railSlip(t) {
@@ -425,23 +432,19 @@ function setSort(c) {
   render();
 }
 
+// One notch per stage on the ticket's path, dyed with that stage's dip; the current notch stands taller.
 function notches(t) {
   const path = t.path || PATHS[t.type];
   const idx = Math.max(0, path.indexOf(t.stage));
   const done = isDone(t);
-  const svg = svgEl("svg", { class: "notches", width: path.length * 9 - 2, height: 10, role: "img", "aria-label": `Station ${idx + 1} of ${path.length}` });
+  const svg = svgEl("svg", { class: "notches", width: path.length * 9 - 2, height: 13, role: "img", "aria-label": `Station ${idx + 1} of ${path.length}` });
   path.forEach((stage, i) => {
-    let fill = "none";
-    let stroke = "rgb(28 30 32 / .4)";
-    if (done || i < idx) {
-      fill = t.stages[stage]?.status === "skip" ? "rgb(28 30 32 / .35)" : "#1c1e20";
-      stroke = "none";
-    } else if (i === idx) {
-      stroke = "none";
-      fill = { start: "#1f7a45", wait: "url(#hatch)", needs: "#c4211a", fail: "#c4211a", ok: "#1c1e20", skip: "rgb(28 30 32 / .35)" }[t.status] || "#1c1e20";
-      if (t.status === "wait") stroke = "#955800";
-    }
-    svg.append(svgEl("rect", { x: i * 9 + 0.5, y: 0.5, width: 7, height: 9, rx: 1, fill, stroke }));
+    const cur = !done && i === idx;
+    const kind = done || i < idx ? (t.stages[stage]?.status === "skip" ? "n-skip" : "n-done") : cur ? `n-cur st-${statusOf(t)}` : "n-future";
+    svg.append(svgEl("rect", {
+      x: i * 9 + 0.5, y: cur ? 0.5 : 3.5, width: 7, height: cur ? 12 : 9, rx: 1,
+      class: kind, style: `--dip: var(--d${STAGES.indexOf(stage) + 1})`,
+    }));
   });
   return svg;
 }
@@ -641,6 +644,7 @@ function receiptEl(t) {
         t.url && extLink(t.url, sourceName(t.url)),
         h("time", { class: "mono", datetime: t.created }, `Opened ${fmtOpened(t.created)}`)),
       h("dl", { class: "r-figs" },
+        h("div", { class: "r-now" }, h("dt", {}, `Now at ${stationOf(t)}`), h("dd", {}, stamp(t))),
         !isDone(t) && h("div", {}, h("dt", {}, "At station"), h("dd", {}, timerEl("station", t, { cls: "plain" }))),
         h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "" })))),
       t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.needsDetail))),

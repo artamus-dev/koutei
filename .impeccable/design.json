@@ -1,300 +1,442 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-23T06:13:51.510Z",
+  "generatedAt": "2026-10-23T16:29:49.913Z",
   "title": "Design System: koutei",
   "extensions": {
     "colorMeta": {
-      "gunmetal": {
-        "role": "neutral",
-        "displayName": "Gunmetal",
-        "tonalRamp": [
-          "oklch(15% 0.008 250)",
-          "oklch(26% 0.008 250)",
-          "oklch(37% 0.008 250)",
-          "oklch(48% 0.008 250)",
-          "oklch(59% 0.008 250)",
-          "oklch(70% 0.008 250)",
-          "oklch(82% 0.008 250)",
-          "oklch(95% 0.008 250)"
-        ]
-      },
-      "on-gunmetal": {
-        "role": "neutral",
-        "displayName": "Light Steel",
-        "tonalRamp": [
-          "oklch(15% 0.003 250)",
-          "oklch(26% 0.003 250)",
-          "oklch(37% 0.003 250)",
-          "oklch(48% 0.003 250)",
-          "oklch(59% 0.003 250)",
-          "oklch(70% 0.003 250)",
-          "oklch(82% 0.003 250)",
-          "oklch(95% 0.003 250)"
-        ]
-      },
-      "stainless-ground": {
-        "role": "neutral",
-        "displayName": "Stainless Ground",
-        "tonalRamp": [
-          "oklch(15% 0.006 250)",
-          "oklch(26% 0.006 250)",
-          "oklch(37% 0.006 250)",
-          "oklch(48% 0.006 250)",
-          "oklch(59% 0.006 250)",
-          "oklch(70% 0.006 250)",
-          "oklch(82% 0.006 250)",
-          "oklch(95% 0.006 250)"
-        ]
-      },
-      "steel-panel": {
-        "role": "neutral",
-        "displayName": "Steel Panel",
-        "tonalRamp": [
-          "oklch(15% 0.008 240)",
-          "oklch(26% 0.008 240)",
-          "oklch(37% 0.008 240)",
-          "oklch(48% 0.008 240)",
-          "oklch(59% 0.008 240)",
-          "oklch(70% 0.008 240)",
-          "oklch(82% 0.008 240)",
-          "oklch(95% 0.008 240)"
-        ]
-      },
-      "rail-steel": {
-        "role": "neutral",
-        "displayName": "Rail Steel",
-        "tonalRamp": [
-          "oklch(15% 0.01 250)",
-          "oklch(26% 0.01 250)",
-          "oklch(37% 0.01 250)",
-          "oklch(48% 0.01 250)",
-          "oklch(59% 0.01 250)",
-          "oklch(70% 0.01 250)",
-          "oklch(82% 0.01 250)",
-          "oklch(95% 0.01 250)"
-        ]
-      },
-      "print-ink": {
-        "role": "neutral",
-        "displayName": "Print Ink",
-        "tonalRamp": [
-          "oklch(15% 0.004 250)",
-          "oklch(26% 0.004 250)",
-          "oklch(37% 0.004 250)",
-          "oklch(48% 0.004 250)",
-          "oklch(59% 0.004 250)",
-          "oklch(70% 0.004 250)",
-          "oklch(82% 0.004 250)",
-          "oklch(95% 0.004 250)"
-        ]
-      },
-      "thermal-paper": {
-        "role": "neutral",
-        "displayName": "Thermal Paper",
-        "tonalRamp": [
-          "oklch(15% 0.004 106)",
-          "oklch(26% 0.004 106)",
-          "oklch(37% 0.004 106)",
-          "oklch(48% 0.004 106)",
-          "oklch(59% 0.004 106)",
-          "oklch(70% 0.004 106)",
-          "oklch(82% 0.004 106)",
-          "oklch(95% 0.004 106)"
-        ]
-      },
-      "thermal-red": {
+      "ai": {
         "role": "primary",
-        "displayName": "Thermal Red",
+        "displayName": "Ai Indigo",
         "tonalRamp": [
-          "oklch(15% 0.2 28)",
-          "oklch(26% 0.2 28)",
-          "oklch(37% 0.2 28)",
-          "oklch(48% 0.2 28)",
-          "oklch(59% 0.2 28)",
-          "oklch(70% 0.2 28)",
-          "oklch(82% 0.2 28)",
-          "oklch(95% 0.2 28)"
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
         ]
       },
-      "timer-fresh": {
-        "role": "secondary",
-        "displayName": "Kitchen Timer Green",
+      "kon": {
+        "role": "primary",
+        "displayName": "Kon",
         "tonalRamp": [
-          "oklch(15% 0.11 152)",
-          "oklch(26% 0.11 152)",
-          "oklch(37% 0.11 152)",
-          "oklch(48% 0.11 152)",
-          "oklch(59% 0.11 152)",
-          "oklch(70% 0.11 152)",
-          "oklch(82% 0.11 152)",
-          "oklch(95% 0.11 152)"
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
         ]
       },
-      "timer-aging": {
-        "role": "secondary",
-        "displayName": "Kitchen Timer Amber",
+      "kinari": {
+        "role": "neutral",
+        "displayName": "Kinari",
         "tonalRamp": [
-          "oklch(15% 0.12 65)",
-          "oklch(26% 0.12 65)",
-          "oklch(37% 0.12 65)",
-          "oklch(48% 0.12 65)",
-          "oklch(59% 0.12 65)",
-          "oklch(70% 0.12 65)",
-          "oklch(82% 0.12 65)",
-          "oklch(95% 0.12 65)"
+          "oklch(15% 0.02 85)",
+          "oklch(26% 0.02 85)",
+          "oklch(37% 0.02 85)",
+          "oklch(48% 0.02 85)",
+          "oklch(59% 0.02 85)",
+          "oklch(70% 0.02 85)",
+          "oklch(82% 0.02 85)",
+          "oklch(95% 0.02 85)"
         ]
       },
-      "timer-late": {
-        "role": "secondary",
-        "displayName": "Late (thermal red)",
+      "wall": {
+        "role": "neutral",
+        "displayName": "Wall",
         "tonalRamp": [
-          "oklch(15% 0.2 28)",
-          "oklch(26% 0.2 28)",
-          "oklch(37% 0.2 28)",
-          "oklch(48% 0.2 28)",
-          "oklch(59% 0.2 28)",
-          "oklch(70% 0.2 28)",
-          "oklch(82% 0.2 28)",
-          "oklch(95% 0.2 28)"
+          "oklch(15% 0.025 85)",
+          "oklch(26% 0.025 85)",
+          "oklch(37% 0.025 85)",
+          "oklch(48% 0.025 85)",
+          "oklch(59% 0.025 85)",
+          "oklch(70% 0.025 85)",
+          "oklch(82% 0.025 85)",
+          "oklch(95% 0.025 85)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "tonalRamp": [
+          "oklch(15% 0.012 85)",
+          "oklch(26% 0.012 85)",
+          "oklch(37% 0.012 85)",
+          "oklch(48% 0.012 85)",
+          "oklch(59% 0.012 85)",
+          "oklch(70% 0.012 85)",
+          "oklch(82% 0.012 85)",
+          "oklch(95% 0.012 85)"
+        ]
+      },
+      "ochre": {
+        "role": "secondary",
+        "displayName": "Oudo Ochre",
+        "tonalRamp": [
+          "oklch(15% 0.13 72)",
+          "oklch(26% 0.13 72)",
+          "oklch(37% 0.13 72)",
+          "oklch(48% 0.13 72)",
+          "oklch(59% 0.13 72)",
+          "oklch(70% 0.13 72)",
+          "oklch(82% 0.13 72)",
+          "oklch(95% 0.13 72)"
+        ]
+      },
+      "ochre-ink": {
+        "role": "secondary",
+        "displayName": "Ochre Ink",
+        "tonalRamp": [
+          "oklch(15% 0.1 70)",
+          "oklch(26% 0.1 70)",
+          "oklch(37% 0.1 70)",
+          "oklch(48% 0.1 70)",
+          "oklch(59% 0.1 70)",
+          "oklch(70% 0.1 70)",
+          "oklch(82% 0.1 70)",
+          "oklch(95% 0.1 70)"
+        ]
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Bengara Red",
+        "tonalRamp": [
+          "oklch(15% 0.16 33)",
+          "oklch(26% 0.16 33)",
+          "oklch(37% 0.16 33)",
+          "oklch(48% 0.16 33)",
+          "oklch(59% 0.16 33)",
+          "oklch(70% 0.16 33)",
+          "oklch(82% 0.16 33)",
+          "oklch(95% 0.16 33)"
         ]
       },
       "tint-fresh": {
-        "role": "secondary",
+        "role": "neutral",
         "displayName": "Fresh Tint",
         "tonalRamp": [
-          "oklch(15% 0.03 152)",
-          "oklch(26% 0.03 152)",
-          "oklch(37% 0.03 152)",
-          "oklch(48% 0.03 152)",
-          "oklch(59% 0.03 152)",
-          "oklch(70% 0.03 152)",
-          "oklch(82% 0.03 152)",
-          "oklch(95% 0.03 152)"
+          "oklch(15% 0.012 250)",
+          "oklch(26% 0.012 250)",
+          "oklch(37% 0.012 250)",
+          "oklch(48% 0.012 250)",
+          "oklch(59% 0.012 250)",
+          "oklch(70% 0.012 250)",
+          "oklch(82% 0.012 250)",
+          "oklch(95% 0.012 250)"
         ]
       },
       "tint-aging": {
-        "role": "secondary",
+        "role": "neutral",
         "displayName": "Aging Tint",
         "tonalRamp": [
-          "oklch(15% 0.04 75)",
-          "oklch(26% 0.04 75)",
-          "oklch(37% 0.04 75)",
-          "oklch(48% 0.04 75)",
-          "oklch(59% 0.04 75)",
-          "oklch(70% 0.04 75)",
-          "oklch(82% 0.04 75)",
-          "oklch(95% 0.04 75)"
+          "oklch(15% 0.045 85)",
+          "oklch(26% 0.045 85)",
+          "oklch(37% 0.045 85)",
+          "oklch(48% 0.045 85)",
+          "oklch(59% 0.045 85)",
+          "oklch(70% 0.045 85)",
+          "oklch(82% 0.045 85)",
+          "oklch(95% 0.045 85)"
         ]
       },
       "tint-late": {
-        "role": "secondary",
+        "role": "neutral",
         "displayName": "Late Tint",
         "tonalRamp": [
-          "oklch(15% 0.03 25)",
-          "oklch(26% 0.03 25)",
-          "oklch(37% 0.03 25)",
-          "oklch(48% 0.03 25)",
-          "oklch(59% 0.03 25)",
-          "oklch(70% 0.03 25)",
-          "oklch(82% 0.03 25)",
-          "oklch(95% 0.03 25)"
+          "oklch(15% 0.025 30)",
+          "oklch(26% 0.025 30)",
+          "oklch(37% 0.025 30)",
+          "oklch(48% 0.025 30)",
+          "oklch(59% 0.025 30)",
+          "oklch(70% 0.025 30)",
+          "oklch(82% 0.025 30)",
+          "oklch(95% 0.025 30)"
         ]
       },
-      "scrollbar-steel": {
+      "scroll": {
         "role": "neutral",
-        "displayName": "Scrollbar Steel",
+        "displayName": "Scroll",
         "tonalRamp": [
-          "oklch(15% 0.012 240)",
-          "oklch(26% 0.012 240)",
-          "oklch(37% 0.012 240)",
-          "oklch(48% 0.012 240)",
-          "oklch(59% 0.012 240)",
-          "oklch(70% 0.012 240)",
-          "oklch(82% 0.012 240)",
-          "oklch(95% 0.012 240)"
+          "oklch(15% 0.03 255)",
+          "oklch(26% 0.03 255)",
+          "oklch(37% 0.03 255)",
+          "oklch(48% 0.03 255)",
+          "oklch(59% 0.03 255)",
+          "oklch(70% 0.03 255)",
+          "oklch(82% 0.03 255)",
+          "oklch(95% 0.03 255)"
+        ]
+      },
+      "dip-1": {
+        "role": "primary",
+        "displayName": "Dip 1 (classify)",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-2": {
+        "role": "primary",
+        "displayName": "Dip 2",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-3": {
+        "role": "primary",
+        "displayName": "Dip 3",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-4": {
+        "role": "primary",
+        "displayName": "Dip 4",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-5": {
+        "role": "primary",
+        "displayName": "Dip 5",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-6": {
+        "role": "primary",
+        "displayName": "Dip 6",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-7": {
+        "role": "primary",
+        "displayName": "Dip 7",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-8": {
+        "role": "primary",
+        "displayName": "Dip 8",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-9": {
+        "role": "primary",
+        "displayName": "Dip 9",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
+        ]
+      },
+      "dip-10": {
+        "role": "primary",
+        "displayName": "Dip 10 (done)",
+        "tonalRamp": [
+          "#0b1626",
+          "#12223a",
+          "#1a3354",
+          "#23446c",
+          "#305885",
+          "#436f9c",
+          "#78a1c0",
+          "#b7d3df"
         ]
       }
     },
     "typographyMeta": {
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "\"koutei\" in the top bar."
+      },
+      "kanji": {
+        "displayName": "Kanji seal",
+        "purpose": "工程 beside the wordmark; the only Mincho on the page."
+      },
       "receipt-id": {
         "displayName": "Receipt id",
-        "purpose": "Ticket id at the top of the receipt only. Largest type in the system; mono, not a display face."
+        "purpose": "Ticket id at the top of the receipt; largest type."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Receipt figures: At station, Lead time."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Empty and error message headings."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Empty/error message headings; receipt figures use mono at this size."
-      },
-      "heading": {
-        "displayName": "Heading",
-        "purpose": "Wordmark and Needs-you strip heading."
+        "purpose": "Needs you and Recent updates headings; receipt title at 500."
       },
       "slip-id": {
         "displayName": "Slip id",
-        "purpose": "Ticket id printed on slips."
+        "purpose": "Ticket id on slips."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Base chrome text with tabular numerals."
+        "purpose": "Base text, tabular numerals."
       },
-      "body-sm": {
-        "displayName": "Body small",
-        "purpose": "Slip titles (2-line clamp), findings, table cells."
+      "slip-title": {
+        "displayName": "Slip title",
+        "purpose": "Slip titles, 2-line clamp."
       },
       "ask": {
         "displayName": "Ask",
-        "purpose": "The exact ask, thermal red, 2-line clamp."
+        "purpose": "The exact ask in ochre ink, 2-line clamp."
+      },
+      "stage-line": {
+        "displayName": "Stage line",
+        "purpose": "Receipt stage lines."
       },
       "label": {
         "displayName": "Label",
         "purpose": "Uppercase station names, vertical labels, type tags."
       },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "Uppercase status stamp."
+      },
       "data": {
         "displayName": "Data",
-        "purpose": "Timers, counts, status heads, repos, paths, stage lines."
+        "purpose": "Timers, counts, severity, kbd hint."
+      },
+      "detail": {
+        "displayName": "Detail",
+        "purpose": "Status detail, station line, slip foot, captions. Sits on the 13px floor."
       }
     },
     "shadows": [
       {
         "name": "slip-rest",
-        "value": "0 1px 1px rgb(0 0 0 / .06), 0 3px 8px rgb(0 0 0 / .08)",
-        "purpose": "Slips and the list sheet at rest."
+        "value": "0 1px 1px rgb(18 34 58 / .06), 0 3px 8px rgb(18 34 58 / .09)",
+        "purpose": "Slips, list sheet, update list at rest."
       },
       {
         "name": "slip-lift",
-        "value": "0 2px 2px rgb(0 0 0 / .08), 0 6px 14px rgb(0 0 0 / .13)",
-        "purpose": "Slip hover (with 1px rise) and message slips."
+        "value": "0 2px 2px rgb(18 34 58 / .08), 0 6px 14px rgb(18 34 58 / .15)",
+        "purpose": "Slip hover with 1px rise; message slips."
       },
       {
         "name": "receipt",
-        "value": "-6px 0 24px rgb(0 0 0 / .18)",
-        "purpose": "Receipt panel edge; none on the mobile sheet."
+        "value": "-6px 0 24px rgb(18 34 58 / .2)",
+        "purpose": "Receipt edge; none on the mobile sheet."
       },
       {
         "name": "popover",
-        "value": "0 4px 18px rgb(0 0 0 / .28)",
+        "value": "0 4px 18px rgb(18 34 58 / .28)",
         "purpose": "Station gate help popover."
       },
       {
-        "name": "rail-highlight",
-        "value": "inset 0 1px 0 rgb(255 255 255 / .18)",
-        "purpose": "The only treatment on the flat rail bar."
+        "name": "head-seam",
+        "value": "inset -1px 0 0 rgb(18 34 58 / .12)",
+        "purpose": "Divider between dyed station heads."
       },
       {
         "name": "changed-ring",
-        "value": "0 0 0 4px rgb(35 39 43 / .5)",
+        "value": "0 0 0 4px rgb(18 34 58 / .45)",
         "purpose": "Keyframe start of the 1.2s ring flash on a changed slip."
       }
     ],
     "motion": [
       {
-        "name": "flip-move",
+        "name": "flip-slide",
         "value": "420ms cubic-bezier(.2,.8,.2,1)",
-        "purpose": "Slips slide to their new station when events land (FLIP)."
+        "purpose": "Slips slide to their new station when events land."
+      },
+      {
+        "name": "dip-crossfade",
+        "value": "700ms ease-in-out 200ms",
+        "purpose": "A moving slip's top band crossfades from the old station's dip to the new one. Deeper with every dip."
+      },
+      {
+        "name": "stamp-press",
+        "value": "320ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "A changed slip's stamp lands from scale 1.3 to 1."
+      },
+      {
+        "name": "changed-ring",
+        "value": "1.2s ease-out",
+        "purpose": "Ai ring fades off a changed slip."
+      },
+      {
+        "name": "working-pulse",
+        "value": "1.8s ease-out infinite",
+        "purpose": "Working dot pulses outward."
       },
       {
         "name": "slip-enter",
         "value": "180ms ease-out",
-        "purpose": "New slip drops in from -8px with fade."
+        "purpose": "New slip drops 8px and fades in."
       },
       {
         "name": "slip-hover",
@@ -302,36 +444,41 @@
         "purpose": "Hover rise and shadow lift."
       },
       {
-        "name": "receipt-slide",
-        "value": "220ms ease-out",
-        "purpose": "Receipt panel slides in from the right."
+        "name": "receipt-open",
+        "value": "280ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "Receipt slides in."
       },
       {
-        "name": "changed-ring",
-        "value": "1.2s ease-out",
-        "purpose": "Dark ring fades off a slip whose status changed."
+        "name": "receipt-close",
+        "value": "180ms cubic-bezier(.4,0,1,1)",
+        "purpose": "Receipt slides out."
+      },
+      {
+        "name": "backdrop-fade",
+        "value": "200ms ease-out",
+        "purpose": "Scrim fades in."
       },
       {
         "name": "skeleton-pulse",
         "value": "1.4s ease-in-out infinite",
-        "purpose": "Skeleton slips pulse to 50% opacity."
+        "purpose": "Skeleton slips pulse to 50%."
       },
       {
         "name": "reduced-motion",
         "value": "none",
-        "purpose": "All transitions, FLIP and pulses are disabled under prefers-reduced-motion."
+        "purpose": "Every animation and transition is off under prefers-reduced-motion."
       }
     ],
     "breakpoints": [
       {
         "name": "rail-snap",
         "value": "1099.98px",
-        "purpose": "Rail snaps by column; receipt 400px."
+        "purpose": "Rail snaps by column; receipt 420px."
       },
       {
         "name": "mobile",
         "value": "719.98px",
-        "purpose": "Top bar unsticks and reflows; 80vw columns with mandatory snap; receipt becomes full-height sheet."
+        "purpose": "Top bar unsticks and reflows; 80vw columns with mandatory snap; receipt becomes a full-height sheet."
       }
     ]
   },
@@ -340,117 +487,137 @@
       "name": "Top bar",
       "kind": "nav",
       "refersTo": "topbar",
-      "description": "Gunmetal sticky bar: wordmark, live dot, search with / hint.",
-      "html": "<header class=\"ds-topbar\"><strong class=\"ds-brand\">koutei</strong><span class=\"ds-live\"><span class=\"ds-dot\"></span>Live</span><label class=\"ds-search\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.5 10.5 14 14\"/></svg><input type=\"search\" placeholder=\"Search tickets\" aria-label=\"Search tickets\"><kbd>/</kbd></label></header>",
-      "css": ".ds-topbar{display:flex;align-items:center;gap:8px 14px;min-height:52px;padding:8px 16px;background:#23272b;color:#f2f3f4;font:400 .875rem/1.4 system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-brand{font:600 1rem/1 system-ui,sans-serif}.ds-live{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem}.ds-dot{width:8px;height:8px;border-radius:50%;background:#3fc177}.ds-search{position:relative;flex:0 1 220px}.ds-search input{width:100%;height:32px;padding:0 30px 0 32px;border:1px solid rgb(255 255 255/.22);border-radius:6px;background:rgb(255 255 255/.08);color:#f2f3f4;font:inherit}.ds-search input::placeholder{color:#b4bbc1}.ds-search input:focus-visible{outline:2px solid #f2f3f4;outline-offset:2px}.ds-ic{position:absolute;left:9px;top:8px;width:16px;height:16px;color:#c4cacf}.ds-search kbd{position:absolute;right:8px;top:6px;padding:1px 6px;border-radius:3px;background:rgb(255 255 255/.14);color:#d6dadd;font:.75rem/1.4 ui-monospace,Menlo,Consolas,monospace}"
+      "description": "Ai sticky bar: stacked-steps mark, koutei wordmark with Mincho kanji, live dot, search with / hint.",
+      "html": "<header class=\"ds-topbar\"><span class=\"ds-brand\"><svg viewBox=\"0 0 120 120\" fill=\"#eee7d7\" aria-hidden=\"true\"><rect x=\"28\" y=\"12\" width=\"64\" height=\"10\" rx=\"1\"/><rect x=\"54\" y=\"26\" width=\"12\" height=\"67\" rx=\"1\"/><rect x=\"14\" y=\"97\" width=\"92\" height=\"11\" rx=\"1\"/></svg>koutei<span class=\"ds-kanji\" lang=\"ja\">工程</span></span><span class=\"ds-live\"><span class=\"ds-dot\"></span>Live</span><label class=\"ds-search\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.4 10.4L14 14\"/></svg><input type=\"search\" placeholder=\"Search tickets\" aria-label=\"Search tickets\"><kbd>/</kbd></label></header>",
+      "css": ".ds-topbar{display:flex;align-items:center;gap:8px 14px;min-height:56px;padding:10px 16px;background:#12223a;color:#eee7d7;font:400 .9375rem/1.45 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif}.ds-brand{display:flex;align-items:center;gap:10px;font:500 1.125rem/1 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif;letter-spacing:.06em}.ds-brand svg{width:24px;height:24px}.ds-kanji{font:700 .875rem/1 \"Zen Old Mincho\",serif;letter-spacing:.18em;opacity:.72}.ds-live{display:inline-flex;align-items:center;gap:6px;font-size:.875rem}.ds-dot{width:8px;height:8px;border-radius:50%;background:#97bbd0}.ds-search{position:relative;flex:0 1 240px}.ds-search input{width:100%;height:34px;padding:0 30px 0 32px;border:1px solid rgb(238 231 215/.24);border-radius:6px;background:rgb(238 231 215/.08);color:#eee7d7;font:inherit}.ds-search input::placeholder{color:color-mix(in oklch,#eee7d7 72%,#12223a)}.ds-search input:focus-visible{outline:2px solid #eee7d7;outline-offset:2px}.ds-search .ds-ic{position:absolute;left:9px;top:9px;width:16px;height:16px;color:#c3ccd6}.ds-search kbd{position:absolute;right:8px;top:7px;padding:0 6px;border-radius:3px;background:rgb(238 231 215/.14);color:#dcd6c9;font:500 .8125rem/1.5 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}"
     },
     {
       "name": "Segmented filter",
       "kind": "chip",
       "refersTo": "segment",
-      "description": "Status filter tabs on gunmetal; selected inverts; Needs-you carries a red count.",
-      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Needs you <span class=\"ds-count\">3</span></button><button aria-pressed=\"false\">Active</button><button aria-pressed=\"false\">Done</button></div>",
-      "css": ".ds-seg{display:inline-flex;gap:2px;padding:4px;border-radius:6px;background:#31363b;font:500 .875rem/1 system-ui,sans-serif}.ds-seg button{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:4px;background:transparent;color:#d6dadd;font:inherit;cursor:pointer}.ds-seg button:hover{background:rgb(255 255 255/.1)}.ds-seg button:focus-visible{outline:2px solid #f2f3f4;outline-offset:2px}.ds-seg button[aria-pressed=\"true\"]{background:#f2f3f4;color:#23272b}.ds-count{min-width:20px;padding:1px 6px;border-radius:999px;background:#c4211a;color:#fff;font:600 .75rem/1.35 ui-monospace,Menlo,Consolas,monospace;text-align:center}"
+      "description": "Status filters on ai; selected inverts to kinari; Needs you carries a solid ochre count.",
+      "html": "<div class=\"ds-wrap\"><div class=\"ds-seg\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Needs you <span class=\"ds-count\">3</span></button><button aria-pressed=\"false\">Active</button><button aria-pressed=\"false\">Done</button></div></div>",
+      "css": ".ds-wrap{padding:10px;background:#12223a}.ds-seg{display:inline-flex;gap:2px;padding:4px;border-radius:6px;background:rgb(238 231 215/.08);font:500 .9375rem/1 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif}.ds-seg button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:0;border-radius:4px;background:transparent;color:#e3ddcf;font:inherit;cursor:pointer;transition:background-color 120ms ease-out,color 120ms ease-out}.ds-seg button:hover{background:rgb(238 231 215/.12)}.ds-seg button:focus-visible{outline:2px solid #eee7d7;outline-offset:2px}.ds-seg button[aria-pressed=\"true\"]{background:#eee7d7;color:#12223a}.ds-count{min-width:22px;padding:0 6px;border-radius:999px;background:#d49a3a;color:#12223a;font:600 .8125rem/1.5 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace;text-align:center}"
+    },
+    {
+      "name": "Status stamps",
+      "kind": "chip",
+      "refersTo": "stamp-needs",
+      "description": "Urgency-weighted status: solid ochre, red tint, indigo tint with pulsing dot, dashed hollow, bare check, muted.",
+      "html": "<div class=\"ds-stamps\"><span class=\"ds-stamp ds-needs\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2.2l6.3 11.3H1.7z\"/><path d=\"M8 6.5v3\"/><path d=\"M8 11.6v.01\"/></svg>Needs you</span><span class=\"ds-stamp ds-fail\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 4l8 8M12 4l-8 8\"/></svg>Retrying</span><span class=\"ds-stamp ds-work\"><span class=\"ds-wdot\"></span>Working</span><span class=\"ds-stamp ds-wait\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M8 4.5V8l2.5 1.5\"/></svg>Waiting</span><span class=\"ds-stamp ds-ok\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg>Passed</span><span class=\"ds-stamp ds-skip\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8h8\"/></svg>Skipped</span></div>",
+      "css": ".ds-stamps{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:#f8f4ec;color:#12223a}.ds-stamp{display:inline-flex;align-items:center;gap:5px;padding:1px 8px 1px 6px;border:1px solid transparent;border-radius:3px;font:600 .8125rem/1.45 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}.ds-stamp .ds-ic{width:14px;height:14px}.ds-needs{background:#d49a3a;color:#12223a}.ds-fail{background:#f6dfd9;border-color:color-mix(in oklch,#a8321f 45%,transparent);color:#a8321f}.ds-work{background:#e1e9f1;color:#23446c}.ds-wait{border:1px dashed color-mix(in oklch,#12223a 50%,transparent);color:#12223a}.ds-ok{padding-left:0;padding-right:0;color:#305885}.ds-skip{padding-left:0;padding-right:0;color:color-mix(in oklch,#12223a 78%,#f8f4ec)}.ds-wdot{width:8px;height:8px;margin:0 2px;border-radius:50%;background:#305885;animation:ds-working 1.8s ease-out infinite}@keyframes ds-working{from{box-shadow:0 0 0 0 rgb(48 88 133/.55)}to{box-shadow:0 0 0 5px rgb(48 88 133/0)}}@media (prefers-reduced-motion:reduce){.ds-wdot{animation:none}}"
+    },
+    {
+      "name": "Dyed rail with slip",
+      "kind": "custom",
+      "refersTo": "slip",
+      "description": "Station heads dyed by stage dip; a paper slip hangs from a kon clip with a 3px band in its station's dip.",
+      "html": "<div class=\"ds-rail\"><div class=\"ds-head ds-d3\"><span class=\"ds-label\">Implement</span><span class=\"ds-cnt\">0</span></div><div class=\"ds-head ds-d6\"><span class=\"ds-label\">PR</span><span class=\"ds-cnt\">1</span></div><div class=\"ds-body\"></div><div class=\"ds-body\"><button class=\"ds-slip\"><span class=\"ds-top\"><b>WEB-205</b><span class=\"ds-timer\">12m</span></span><span class=\"ds-title\">Dark mode for the settings page</span><span class=\"ds-stamp\"><span class=\"ds-wdot\"></span>Working</span><span class=\"ds-detail\">Writing the PR description</span><span class=\"ds-foot\"><b>Feature</b> <code>acme/web</code></span></button></div></div>",
+      "css": ".ds-rail{display:grid;grid-template-columns:120px 200px;width:320px;border-radius:8px;overflow:hidden;font-family:\"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif;color:#12223a}.ds-head{display:flex;align-items:center;gap:6px;min-height:46px;padding:4px 6px 4px 10px;box-shadow:inset -1px 0 0 rgb(18 34 58/.12)}.ds-d3{background:#78a1c0;color:#0b1626}.ds-d6{background:#305885;color:#fff}.ds-label{flex:1;font:700 .8125rem/1.2 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}.ds-cnt{min-width:22px;padding:0 6px;border-radius:999px;background:rgb(255 255 255/.18);font:600 .8125rem/1.5 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace;text-align:center}.ds-d3 .ds-cnt{background:rgb(11 22 38/.14)}.ds-body{padding:12px 8px 20px;background:rgb(226 217 197/.55);box-shadow:inset 1px 0 0 rgb(18 34 58/.07)}.ds-slip{position:relative;display:flex;flex-direction:column;gap:7px;width:100%;padding:9px 11px 18px;border:0;border-top:3px solid #305885;border-radius:3px;background:#f8f4ec;color:#12223a;text-align:left;cursor:pointer;font:inherit;box-shadow:0 1px 1px rgb(18 34 58/.06),0 3px 8px rgb(18 34 58/.09);transition:transform 120ms ease-out,box-shadow 120ms ease-out}.ds-slip::before{content:\"\";position:absolute;top:-7px;left:50%;width:22px;height:8px;margin-left:-11px;border-radius:3px;background:#1a3354}.ds-slip::after{content:\"\";position:absolute;left:6px;right:6px;bottom:6px;border-top:1px dashed color-mix(in oklch,#12223a 30%,transparent)}.ds-slip:hover{transform:translateY(-1px);box-shadow:0 2px 2px rgb(18 34 58/.08),0 6px 14px rgb(18 34 58/.15)}.ds-slip:focus-visible{outline:2px solid #12223a;outline-offset:2px}.ds-top{display:flex;justify-content:space-between;align-items:center;gap:8px}.ds-top b{font:600 1rem/1.2 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}.ds-timer{padding:1px 7px;border-radius:999px;background:#e1e9f1;color:#305885;font:600 .8125rem/1.45 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}.ds-title{font:500 .875rem/1.4 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif}.ds-stamp{display:inline-flex;align-self:flex-start;align-items:center;gap:5px;padding:1px 8px 1px 6px;border-radius:3px;background:#e1e9f1;color:#23446c;font:600 .8125rem/1.45 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace;letter-spacing:.03em;text-transform:uppercase}.ds-wdot{width:8px;height:8px;margin:0 2px;border-radius:50%;background:#305885}.ds-detail,.ds-foot{color:color-mix(in oklch,#12223a 78%,#f8f4ec);font:400 .8125rem/1.4 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif}.ds-foot b{font-weight:700;text-transform:uppercase;letter-spacing:.05em}.ds-foot code{font-family:\"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}"
     },
     {
       "name": "Needs-you slip",
       "kind": "card",
-      "refersTo": "needs-slip",
-      "description": "Expo-shelf slip: red top edge, id + timer, exact ask in red, station.",
+      "refersTo": "slip-needs",
+      "description": "Paper slip with an ochre band, id + timer, the exact ask in ochre ink, then the station.",
       "html": "<button class=\"ds-needs\"><span class=\"ds-top\"><b>PAY-412</b><span class=\"ds-timer\">42m</span></span><span class=\"ds-ask\">Attach 3 screenshots to PR #418, then mark it ready</span><span class=\"ds-stn\">Evidence</span></button>",
-      "css": ".ds-needs{position:relative;display:flex;flex-direction:column;gap:6px;width:264px;padding:8px 10px 17px;border:0;border-top:3px solid #c4211a;border-radius:3px;background:#fbfbf8;color:#1c1e20;text-align:left;cursor:pointer;box-shadow:0 1px 1px rgb(0 0 0/.06),0 3px 8px rgb(0 0 0/.08);transition:transform 120ms ease-out,box-shadow 120ms ease-out;font-family:system-ui,sans-serif}.ds-needs::after{content:\"\";position:absolute;left:6px;right:6px;bottom:6px;border-top:1px dashed rgb(28 30 32/.3)}.ds-needs:hover{transform:translateY(-1px);box-shadow:0 2px 2px rgb(0 0 0/.08),0 6px 14px rgb(0 0 0/.13)}.ds-needs:focus-visible{outline:2px solid #23272b;outline-offset:2px}.ds-top{display:flex;justify-content:space-between;align-items:center}.ds-top b{font:700 .9375rem/1.2 ui-monospace,Menlo,Consolas,monospace}.ds-timer{padding:1px 7px;border-radius:999px;background:#fbefd9;color:#955800;font:600 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace}.ds-ask{color:#c4211a;font:600 .8125rem/1.35 system-ui,sans-serif}.ds-stn{color:#5a5d60;font-size:.75rem}"
-    },
-    {
-      "name": "Rail with slip",
-      "kind": "custom",
-      "refersTo": "rail-bar",
-      "description": "Flat steel rail bar with station header; a thermal slip hangs flush by a flat dark clip.",
-      "html": "<div class=\"ds-rail\"><div class=\"ds-head\"><span class=\"ds-label\">Implement</span><span class=\"ds-cnt\">2</span></div><div class=\"ds-body\"><button class=\"ds-slip\"><span class=\"ds-top\"><b>WEB-205</b><span class=\"ds-timer\">12m</span></span><span class=\"ds-title\">Dark mode for the settings page</span><span class=\"ds-st\"><span class=\"ds-wdot\"></span>WORKING</span><span class=\"ds-detail\">Adding theme tokens to the settings page</span><span class=\"ds-foot\"><b>FEATURE</b> <code>acme/web</code></span></button></div></div>",
-      "css": ".ds-rail{width:176px;font-family:system-ui,sans-serif;color:#1c1e20}.ds-head{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 6px 4px 10px;border-radius:8px 8px 0 0;background:#2f3439;box-shadow:inset 0 1px 0 rgb(255 255 255/.18);color:#fff}.ds-label{flex:1;font:600 .75rem/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}.ds-cnt{padding:1px 6px;border-radius:999px;background:rgb(255 255 255/.16);font:600 .75rem/1.35 ui-monospace,Menlo,Consolas,monospace}.ds-body{padding:0 8px 20px;background:rgb(211 216 220/.5)}.ds-slip{position:relative;display:flex;flex-direction:column;gap:6px;width:100%;padding:11px 10px 17px;border:0;border-radius:3px;background:#fbfbf8;color:#1c1e20;text-align:left;cursor:pointer;box-shadow:0 1px 1px rgb(0 0 0/.06),0 3px 8px rgb(0 0 0/.08);transition:transform 120ms ease-out,box-shadow 120ms ease-out}.ds-slip::before{content:\"\";position:absolute;top:-4px;left:50%;width:22px;height:8px;margin-left:-11px;border-radius:3px;background:#2f3439}.ds-slip::after{content:\"\";position:absolute;left:6px;right:6px;bottom:6px;border-top:1px dashed rgb(28 30 32/.3)}.ds-slip:hover{transform:translateY(-1px);box-shadow:0 2px 2px rgb(0 0 0/.08),0 6px 14px rgb(0 0 0/.13)}.ds-slip:focus-visible{outline:2px solid #23272b;outline-offset:2px}.ds-top{display:flex;justify-content:space-between;align-items:center}.ds-top b{font:700 .9375rem/1.2 ui-monospace,Menlo,Consolas,monospace}.ds-timer{padding:1px 7px;border-radius:999px;background:#e6f3ea;color:#1f7a45;font:600 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace}.ds-title{font:400 .8125rem/1.35 system-ui,sans-serif}.ds-st{display:flex;align-items:center;gap:4px;font:500 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em}.ds-wdot{width:8px;height:8px;margin:0 3px;border-radius:50%;background:#1f7a45}.ds-detail,.ds-foot{color:#5a5d60;font-size:.75rem}.ds-foot b{text-transform:uppercase;letter-spacing:.05em}.ds-foot code{font-family:ui-monospace,Menlo,Consolas,monospace}"
-    },
-    {
-      "name": "Timer chips",
-      "kind": "chip",
-      "refersTo": "timer-fresh",
-      "description": "Kitchen-display age: fresh, aging, late.",
-      "html": "<span class=\"ds-t ds-fresh\">9m</span> <span class=\"ds-t ds-aging\">42m</span> <span class=\"ds-t ds-late\">2h 35m</span>",
-      "css": ".ds-t{display:inline-block;padding:1px 7px;border-radius:999px;font:600 .75rem/1.4 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}.ds-fresh{background:#e6f3ea;color:#1f7a45}.ds-aging{background:#fbefd9;color:#955800}.ds-late{background:#fbe3e1;color:#c4211a}"
+      "css": ".ds-needs{position:relative;display:flex;flex-direction:column;gap:7px;width:280px;padding:9px 11px 18px;border:0;border-top:3px solid #d49a3a;border-radius:3px;background:#f8f4ec;color:#12223a;text-align:left;cursor:pointer;font-family:\"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif;box-shadow:0 1px 1px rgb(18 34 58/.06),0 3px 8px rgb(18 34 58/.09);transition:transform 120ms ease-out,box-shadow 120ms ease-out}.ds-needs::after{content:\"\";position:absolute;left:6px;right:6px;bottom:6px;border-top:1px dashed color-mix(in oklch,#12223a 30%,transparent)}.ds-needs:hover{transform:translateY(-1px);box-shadow:0 2px 2px rgb(18 34 58/.08),0 6px 14px rgb(18 34 58/.15)}.ds-needs:focus-visible{outline:2px solid #12223a;outline-offset:2px}.ds-top{display:flex;justify-content:space-between;align-items:center}.ds-top b{font:600 1rem/1.2 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}.ds-timer{padding:1px 7px;border-radius:999px;background:#f6e7c8;color:#85560c;font:600 .8125rem/1.45 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}.ds-ask{color:#85560c;font:700 .875rem/1.4 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif}.ds-stn{color:color-mix(in oklch,#12223a 78%,#f8f4ec);font-size:.8125rem}"
     },
     {
       "name": "Receipt stage lines",
       "kind": "custom",
       "refersTo": "receipt",
-      "description": "Printed stage lines: SVG status icon, mono stage, dotted leader, right-aligned time.",
-      "html": "<ol class=\"ds-stages\"><li class=\"ds-ok\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg><span>Implement</span><i></i><span>1h 54m</span></li><li class=\"ds-nd\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2.5l6 11H2z\"/><path d=\"M8 7v3M8 12v.01\"/></svg><span>Cross-review</span><i></i><span>22m</span></li><li class=\"ds-fut\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"2\"/></svg><span>Evidence</span><i></i><span></span></li></ol>",
-      "css": ".ds-stages{width:380px;margin:0;padding:16px 20px;list-style:none;background:#fbfbf8;color:#1c1e20}.ds-stages li{display:flex;align-items:center;gap:8px;min-height:24px;font:.8125rem/1.5 ui-monospace,Menlo,Consolas,monospace}.ds-ic{width:16px;height:16px;flex:none}.ds-stages i{flex:1;align-self:flex-end;min-width:12px;margin-bottom:7px;border-bottom:2px dotted rgb(28 30 32/.35)}.ds-stages li>span:last-child{min-width:4.5ch;text-align:right}.ds-ok .ds-ic{color:#1f7a45}.ds-nd{color:#c4211a;font-weight:700}.ds-fut{color:#5a5d60}"
+      "description": "Mono stage lines with dotted leaders; the current stage row is tinted dip-1, or ochre when it needs you.",
+      "html": "<ol class=\"ds-stages\"><li class=\"ds-done\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3.5 8.5l3 3 6-7\"/></svg><span>Implement</span><i></i><span>1h 54m</span></li><li class=\"ds-cur\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M8 4.5V8l2.5 1.5\"/></svg><span>Cross-review</span><i></i><span>22m</span></li><li class=\"ds-cur ds-nd\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2.2l6.3 11.3H1.7z\"/><path d=\"M8 6.5v3\"/><path d=\"M8 11.6v.01\"/></svg><span>Evidence</span><i></i><span>8m</span></li><li class=\"ds-fut\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"8\" r=\"2.5\"/></svg><span>PR</span><i></i><span></span></li></ol>",
+      "css": ".ds-stages{width:400px;margin:0;padding:18px 22px;list-style:none;background:#f8f4ec;color:#12223a}.ds-stages li{display:flex;align-items:center;gap:8px;min-height:28px;font:500 .875rem/1.5 \"IBM Plex Mono\",ui-monospace,\"Cascadia Mono\",Consolas,monospace}.ds-ic{width:16px;height:16px;flex:none}.ds-stages i{flex:1;align-self:flex-end;min-width:12px;margin-bottom:9px;border-bottom:2px dotted color-mix(in oklch,#12223a 35%,transparent)}.ds-stages li>span:last-child{min-width:4.5ch;text-align:right}.ds-done .ds-ic{color:#305885}.ds-cur{margin:0 -8px;padding:0 8px;border-radius:3px;background:color-mix(in oklch,#b7d3df 45%,#f8f4ec)}.ds-cur span:first-of-type{font-weight:600}.ds-nd{background:color-mix(in oklch,#d49a3a 22%,#f8f4ec);color:#85560c}.ds-fut{color:color-mix(in oklch,#12223a 78%,#f8f4ec)}"
     },
     {
-      "name": "Type tag",
-      "kind": "chip",
-      "refersTo": "type-tag",
-      "description": "Outlined uppercase ink tag for ticket type; never coloured.",
-      "html": "<span class=\"ds-tag\">Feature</span>",
-      "css": ".ds-tag{display:inline-block;padding:2px 6px;border-radius:3px;color:#1c1e20;box-shadow:inset 0 0 0 1px #1c1e20;font:600 .75rem/1.3 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}"
+      "name": "Progress notches",
+      "kind": "custom",
+      "refersTo": "slip",
+      "description": "One notch per stage dyed in its dip; the current notch is taller with an ai stroke; future notches outlined.",
+      "html": "<svg class=\"ds-notches\" width=\"88\" height=\"13\" role=\"img\" aria-label=\"Station 5 of 10\"><rect x=\"0.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"#b7d3df\"/><rect x=\"9.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"#97bbd0\"/><rect x=\"18.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"#78a1c0\"/><rect x=\"27.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"#5a87af\"/><rect x=\"36.5\" y=\"0.5\" width=\"7\" height=\"12\" rx=\"1\" fill=\"#436f9c\" stroke=\"#12223a\" stroke-width=\"1.5\"/><rect x=\"45.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"none\" stroke=\"rgb(18 34 58 / .4)\"/><rect x=\"54.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"none\" stroke=\"rgb(18 34 58 / .4)\"/><rect x=\"63.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"none\" stroke=\"rgb(18 34 58 / .4)\"/><rect x=\"72.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"none\" stroke=\"rgb(18 34 58 / .4)\"/><rect x=\"81.5\" y=\"3.5\" width=\"7\" height=\"9\" rx=\"1\" fill=\"none\" stroke=\"rgb(18 34 58 / .4)\"/></svg>",
+      "css": ".ds-notches{display:block;overflow:visible;margin:12px}"
     },
     {
-      "name": "Message slip",
-      "kind": "card",
-      "description": "Empty/error state printed on a paper slip with perforation and a gunmetal action.",
-      "html": "<div class=\"ds-msg\"><h2>Can't load tickets</h2><p>Start the server, then retry.</p><button>Retry</button></div>",
-      "css": ".ds-msg{position:relative;width:360px;padding:18px 20px 22px;border-radius:4px;background:#fbfbf8;color:#1c1e20;box-shadow:0 2px 2px rgb(0 0 0/.08),0 6px 14px rgb(0 0 0/.13);font:400 .875rem/1.5 system-ui,sans-serif}.ds-msg::after{content:\"\";position:absolute;left:8px;right:8px;bottom:7px;border-top:1px dashed rgb(28 30 32/.3)}.ds-msg h2{margin:0 0 6px;font:600 1.1875rem/1.25 system-ui,sans-serif}.ds-msg p{margin:0}.ds-msg button{margin-top:12px;height:32px;padding:0 14px;border:0;border-radius:4px;background:#23272b;color:#f2f3f4;cursor:pointer;font:inherit}.ds-msg button:hover{background:#2f3439}.ds-msg button:focus-visible{outline:2px solid #23272b;outline-offset:2px}"
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ai with kinari text: Retry, message-slip actions, copy session.",
+      "html": "<button class=\"ds-btn\">Retry</button>",
+      "css": ".ds-btn{height:34px;padding:0 14px;border:0;border-radius:4px;background:#12223a;color:#eee7d7;font:400 .9375rem/1 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif;cursor:pointer}.ds-btn:focus-visible{outline:2px solid #12223a;outline-offset:2px}.ds-btn:disabled{opacity:.6;cursor:wait}"
     }
   ],
   "narrative": {
-    "northStar": "The Kitchen Ticket Rail",
-    "overview": "Every ticket is a thermal slip clipped to a steel rail above its current station. The rail reads left to right like a line in a working kitchen: classify through done, ten stations under one steel bar. The expo end, the Needs-you strip, sits above the rail and holds only what is waiting on the human, each slip printing the exact ask in thermal red.\n\nThe system is dense and operational (Operate mode): a developer glances at it from a terminal-side tab. Chrome is gunmetal and stainless, quiet and cool; the only warm, saturated marks are the kitchen-display timer colours and thermal red. Paper is a single off-white for every slip, the receipt panel and the list sheet. Data is printed in mono; chrome speaks in system sans.\n\nIt refuses the neutral kanban: no white cards on grey with an indigo accent, no coloured column headers, no per-type card colours.",
+    "northStar": "Koutei, The Steps of the Work",
+    "overview": "工程 (koutei) is the process of making, step by step. Every ticket is undyed kinari cloth that takes one dip of aizome indigo per stage, so it grows deeper with every dip: palest at classify, near-black at done. The rail is the dye works laid out left to right, ten stations each dyed its own dip, and a ticket's position is legible from colour alone before any label is read. The world was chosen by the user from the brand board (`docs/brand/koutei.html`, `docs/brand/koutei-board.png`).\n\nThe system is dense and operational: a developer glances at it from a tab beside their agent. Ground is warm kinari cloth, chrome is ai indigo, printed surfaces are a lighter paper. One warm colour breaks the indigo: oudo ochre, which marks what is waiting on the human. Red appears only when something has failed or run late. Text is Zen Kaku Gothic New, data is IBM Plex Mono, and the kanji 工程 is set in Zen Old Mincho beside the wordmark.\n\nStatus is a stamp, not a sentence: its visual weight follows urgency, from a solid ochre block for Needs you down to a bare indigo check for Passed.",
     "keyCharacteristics": [
-      "One thermal-paper colour for every slip, receipt and list sheet.",
-      "Slips hang flush from a flat steel rail bar by small flat dark clips; perforated (dashed) bottom edge.",
-      "Ticket time ages green to amber to red like a kitchen display.",
-      "Thermal red is reserved for things that need the human or have gone wrong.",
-      "Slips slide to their new station (FLIP) when events land."
+      "Ten-step indigo dip ramp (dip-1 to dip-10), one dip per stage, used for station heads, slip bands and progress notches.",
+      "Kinari ground, ai chrome, paper slips and receipt; indigo-tinted shadows.",
+      "Solid ochre is the needs-you signal; red is failure, late and P1.",
+      "Urgency-weighted status stamp shared by slips, the list and the receipt.",
+      "Slips slide to their new station and their dip band deepens to the new station's indigo.",
+      "13px type floor for Windows legibility."
     ],
     "rules": [
       {
-        "name": "The Thermal Red Rule",
-        "body": "Red means a human is needed or something went wrong: needs-you, failure, late, P1. Never decorative, never brand, never chrome, never a hover.",
+        "name": "The One Dip Per Stage Rule",
+        "body": "Each station owns exactly one dip, lightest at classify and deepest at done. A dip assigned by station index means stage position and nothing else: never type, repo, priority or status.",
         "section": "colors"
       },
       {
-        "name": "The Signal-Only Colour Rule",
-        "body": "Hue appears only in timers, status lines, counts, severity and PR chips, progress notches and the live dot. Surfaces, headers and type tags stay ink, steel and paper.",
+        "name": "The Ochre Means You Rule",
+        "body": "A solid ochre fill or band on a slip, stamp, count or receipt row means a human is needed. Nothing that merely needs attention from the agent gets ochre.",
         "section": "colors"
       },
       {
-        "name": "The One Paper Rule",
-        "body": "Every printed surface is thermal paper. No per-type, per-repo or per-station slip colours.",
+        "name": "The Urgency-Weighted Stamp Rule",
+        "body": "A status stamp's visual weight follows urgency: solid ochre for Needs you, red tint with a red hairline for Retrying, indigo tint with a pulsing dot for Working, a dashed hollow for Waiting, a bare indigo check for Passed. Nothing calmer ever outweighs something more urgent.",
         "section": "colors"
       },
       {
-        "name": "The Printer Rule",
-        "body": "Mono only for printed data: ids, times, counts, paths, repos, status heads, stage lines. Headings, buttons, labels and prose are sans.",
+        "name": "The Red Is Failure Rule",
+        "body": "Red is failure, late and P1 only. Needs-you is never red.",
+        "section": "colors"
+      },
+      {
+        "name": "The 13px Floor Rule",
+        "body": "No text below 0.8125rem (13px). 12px text was unreadable on Windows 11 at 1920x1080. Small text compensates with weight 500 to 700, not size.",
         "section": "typography"
       },
       {
-        "name": "The Flat Steel Rule",
-        "body": "The rail bar and clips are flat colour. No gradients, bevels or metallic sheen.",
+        "name": "The Recorded-Data Rule",
+        "body": "Mono is for what the system records: ids, times, counts, repos, paths, stamps, stage lines. Headings, labels, buttons and prose are Kaku Gothic.",
+        "section": "typography"
+      },
+      {
+        "name": "The Brand Voice Rule",
+        "body": "The display voice is Zen Kaku Gothic New for the wordmark and Zen Old Mincho for the kanji. System fonts are fallbacks only.",
+        "section": "typography"
+      },
+      {
+        "name": "The Indigo Shadow Rule",
+        "body": "Shadows are tinted ai (18 34 58), never neutral black. The receipt scrim is the one black: `rgb(0 0 0 / .42)`.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do print every slip, receipt and sheet on thermal paper (#fbfbf8) with print ink.",
-      "Do carry ticket age in the timer chip only, stepping fresh to aging to late at the data model's thresholds.",
-      "Do hang rail slips flush from the rail bar with the flat rail-steel clip, and end every slip with the dashed perforation.",
-      "Do FLIP moved slips to their new station (420ms) and respect reduced motion.",
-      "Do use inline 16px SVG icons (1.5 stroke, round caps, currentColor) for every status mark.",
-      "Do derive muted text by mixing ink 72% into its surface."
+      "Do dye station heads, rail-slip bands and progress notches with the dip of their stage, dip-1 at classify through dip-10 at done; keep station bodies on wall.",
+      "Do set head text in dip-10 on dips 1 to 4 and white on dips 5 to 10 to keep AA contrast.",
+      "Do mark needs-you with solid ochre (band, stamp, count, receipt row) and its text in ochre ink.",
+      "Do weight the status stamp by urgency: solid ochre, red tint, indigo tint with a pulsing dot, dashed hollow, bare check.",
+      "Do crossfade a moving slip's band to its new dip as it slides (420ms slide, 700ms band, 200ms delay), and turn all motion off under reduced motion.",
+      "Do keep every text size at 0.8125rem or above, using weight 500 to 700 for small text.",
+      "Do tint shadows ai and keep the receipt scrim black at 42%.",
+      "Do use inline 14 to 16px SVG icons (1.5 stroke, round caps, currentColor) for every status mark."
     ],
     "donts": [
-      "Don't use thermal red for anything that is not needs-you, failure, late or P1.",
-      "Don't colour slips, column headers, or type tags by type, repo or station.",
-      "Don't set headings, buttons or prose in mono, or ids, times and paths in sans.",
-      "Don't add gradients, bevels or sheen to the rail bar or clips.",
-      "Don't build the neutral kanban: white cards on grey with an indigo accent.",
+      "Don't use a station's dip for anything but stage position: no dip by type, repo, priority or status.",
+      "Don't use red for needs-you; red is failure, late and P1 only.",
+      "Don't set any text below 13px (0.8125rem).",
+      "Don't use system fonts as the brand display voice; they are fallbacks for Zen Kaku Gothic New, Zen Old Mincho and IBM Plex Mono.",
+      "Don't set headings, labels or prose in mono, or ids, times and paths in sans.",
+      "Don't use neutral black shadows on paper.",
       "Don't use glyph or emoji icons for status."
     ]
   }
