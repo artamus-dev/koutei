@@ -1,5 +1,5 @@
 ---
-name: ticket-to-ship
+name: koutei
 description: Kitchen ticket rail for one developer's tickets. Slips hang at their station, age like a kitchen display, and print the exact ask.
 colors:
   gunmetal: "#23272b"
@@ -147,7 +147,7 @@ components:
     padding: "2px 6px"
 ---
 
-# Design System: ticket-to-ship
+# Design System: koutei
 
 ## Overview
 

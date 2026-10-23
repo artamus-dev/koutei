@@ -10,6 +10,6 @@ msg=${1:?usage: notify.sh "<message>"}
 rc=0
 node "$here/chat.mjs" notify "$msg" || rc=$?
 if [ "$rc" != 0 ] && command -v osascript > /dev/null; then
-  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "ticket-to-ship"' -e 'end run' "$msg"
+  osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "koutei"' -e 'end run' "$msg"
 fi
 [ "${CHAT_PROVIDER:-}" = stdout ] || echo "$msg"

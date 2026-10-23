@@ -10,8 +10,8 @@ description: Review pull requests on the user's behalf when they are asked to re
 1. **Find requests.**
    - GitHub: `REVIEW_QUERY`, default `is:pr is:open archived:false user-review-requested:@me` (direct requests only; use `review-requested:@me` to include team requests).
    - Slack (`CHAT_PROVIDER=slack` and `SLACK_USER_ID` set): new messages in `SLACK_CHANNEL_ID` that tag `<@SLACK_USER_ID>` and link a PR on an allowed host (`REVIEW_HOSTS`, default `github.com`; optionally a `REVIEW_REPOS` regex). Each request is remembered until it is reviewed.
-2. **Skip** closed PRs, drafts (until ready), the user's own PRs, and any head commit it has already handled. State lives in `~/.ticket-to-ship/review-duty/state.json`.
-3. **Review, read-only.** It checks out the PR head into a detached worktree under `~/.ticket-to-ship/review-duty/`, runs `crossreview.sh <base>` with `CROSSREVIEW_P3=1`, and removes the worktree. It never builds, installs or runs PR code. A reviewer failure (exit 2) posts nothing. After 3 failed passes it gives up and sends a desktop notification.
+2. **Skip** closed PRs, drafts (until ready), the user's own PRs, and any head commit it has already handled. State lives in `~/.koutei/review-duty/state.json`.
+3. **Review, read-only.** It checks out the PR head into a detached worktree under `~/.koutei/review-duty/`, runs `crossreview.sh <base>` with `CROSSREVIEW_P3=1`, and removes the worktree. It never builds, installs or runs PR code. A reviewer failure (exit 2) posts nothing. After 3 failed passes it gives up and sends a desktop notification.
 4. **Decide.** Auto-approve needs every condition below. The LLM verdict is only one of them and is not injection-proof; the other checks are code that bound what a manipulated review could approve:
    - At most `TRIVIAL_MAX_LINES` (50) changed lines and `TRIVIAL_MAX_FILES` (5) files.
    - No path, old or new name of a rename, matching `SENSITIVE_PATHS`: CI, Docker, CODEOWNERS, Makefile, `scripts/`, shell scripts, `package.json`/`go.mod`, lockfiles, migrations, SQL/Terraform, keys, `AGENTS.md`/`CLAUDE.md`/reviewer configs (the reviewers read them from the PR), and auth/security/payment/billing code.
@@ -44,11 +44,11 @@ When the user asks you to run it in a session that has a Slack or Teams connecto
 launchd runs one pass every 5 minutes; a lock skips overlapping passes. Put secrets in the plist's environment (file mode 600) or a wrapper script that reads the macOS Keychain. Never commit them.
 
 ```xml
-<!-- ~/Library/LaunchAgents/dev.ticket-to-ship.review-duty.plist -->
+<!-- ~/Library/LaunchAgents/dev.koutei.review-duty.plist -->
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>dev.ticket-to-ship.review-duty</string>
+  <key>Label</key><string>dev.koutei.review-duty</string>
   <key>ProgramArguments</key><array>
     <string>/opt/homebrew/bin/node</string>
     <string>/Users/YOU/.agents/skills/review-duty/scripts/review-duty.mjs</string>
@@ -66,8 +66,8 @@ launchd runs one pass every 5 minutes; a lock skips overlapping passes. Put secr
 ```
 
 ```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.ticket-to-ship.review-duty.plist
-launchctl kickstart -k gui/$(id -u)/dev.ticket-to-ship.review-duty   # run now
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.koutei.review-duty.plist
+launchctl kickstart -k gui/$(id -u)/dev.koutei.review-duty   # run now
 ```
 
 The Slack app needs the bot scopes `channels:history` (or `groups:history` for a private channel) and `chat:write`, and must be invited to the channel. `gh` must be logged in for the launchd user (`gh auth status`).

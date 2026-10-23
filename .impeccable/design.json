@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-10-23T06:13:51.510Z",
-  "title": "Design System: ticket-to-ship",
+  "title": "Design System: koutei",
   "extensions": {
     "colorMeta": {
       "gunmetal": {
@@ -341,7 +341,7 @@
       "kind": "nav",
       "refersTo": "topbar",
       "description": "Gunmetal sticky bar: wordmark, live dot, search with / hint.",
-      "html": "<header class=\"ds-topbar\"><strong class=\"ds-brand\">ticket-to-ship</strong><span class=\"ds-live\"><span class=\"ds-dot\"></span>Live</span><label class=\"ds-search\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.5 10.5 14 14\"/></svg><input type=\"search\" placeholder=\"Search tickets\" aria-label=\"Search tickets\"><kbd>/</kbd></label></header>",
+      "html": "<header class=\"ds-topbar\"><strong class=\"ds-brand\">koutei</strong><span class=\"ds-live\"><span class=\"ds-dot\"></span>Live</span><label class=\"ds-search\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\"/><path d=\"M10.5 10.5 14 14\"/></svg><input type=\"search\" placeholder=\"Search tickets\" aria-label=\"Search tickets\"><kbd>/</kbd></label></header>",
       "css": ".ds-topbar{display:flex;align-items:center;gap:8px 14px;min-height:52px;padding:8px 16px;background:#23272b;color:#f2f3f4;font:400 .875rem/1.4 system-ui,-apple-system,\"Segoe UI\",sans-serif}.ds-brand{font:600 1rem/1 system-ui,sans-serif}.ds-live{display:inline-flex;align-items:center;gap:6px;font-size:.8125rem}.ds-dot{width:8px;height:8px;border-radius:50%;background:#3fc177}.ds-search{position:relative;flex:0 1 220px}.ds-search input{width:100%;height:32px;padding:0 30px 0 32px;border:1px solid rgb(255 255 255/.22);border-radius:6px;background:rgb(255 255 255/.08);color:#f2f3f4;font:inherit}.ds-search input::placeholder{color:#b4bbc1}.ds-search input:focus-visible{outline:2px solid #f2f3f4;outline-offset:2px}.ds-ic{position:absolute;left:9px;top:8px;width:16px;height:16px;color:#c4cacf}.ds-search kbd{position:absolute;right:8px;top:6px;padding:1px 6px;border-radius:3px;background:rgb(255 255 255/.14);color:#d6dadd;font:.75rem/1.4 ui-monospace,Menlo,Consolas,monospace}"
     },
     {
