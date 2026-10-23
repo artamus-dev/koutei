@@ -263,11 +263,11 @@ Where the issue comes from is one switch, `JIRA_PROVIDER`:
 |---|---|---|
 | `mock` (default) | Reads `tests/fixtures/jira/issues.json` (or `$JIRA_FIXTURES`), which holds raw Jira REST v3 issues | Now, and in tests |
 | `rest` | `GET $JIRA_BASE_URL/rest/api/3/issue/<KEY>` with `JIRA_EMAIL` + `JIRA_API_TOKEN` (an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens)) | Going live from any agent or terminal |
-| Atlassian MCP | The agent fetches the issue with the Atlassian MCP server's get-issue tool, then pipes the raw JSON into `jira.mjs --normalize` | When the Claude Atlassian connector is authorized (`/mcp`) |
+| Atlassian MCP | The agent fetches the issue through a connected Jira/Atlassian MCP; raw Jira JSON can be piped into `jira.mjs --normalize` | Any agent harness exposing the required MCP tools |
 
-To go live, set `JIRA_PROVIDER=rest` and the three variables. Nothing else changes: the mock fixtures use the real REST v3 response shape, so the same normalizer handles both. The MCP route is convenient inside Claude but only works in an agent session. The REST provider also works from a terminal, from cron, and in Codex, which is why it is the default live path.
+The ticket skill prefers a connected Jira/Atlassian MCP with issue-read and transition tools for live tickets. The agent performs and verifies checkpoint transitions through those tools, keeping `JIRA_PROVIDER=mock` in script shells to disable duplicate REST writes. This does not fetch fixtures: live issue reads use MCP. See [Jira status sync](skills/ticket/SKILL.md#jira-status-sync) for the procedure and resume behavior. The dashboard itself only reads local progress events.
 
-With `JIRA_PROVIDER=rest`, `event.sh` also syncs workflow checkpoints to Jira using supported transitions resolved by destination status name:
+For standalone scripts or sessions without MCP, set `JIRA_PROVIDER=rest` and the three variables above. The REST provider works from a terminal, cron, or either agent harness. Without MCP or configured REST, local events still update the dashboard but Jira remains unchanged. Both routes use these checkpoints; with REST, `event.sh` performs the sync automatically using supported transitions resolved by destination status name:
 
 | Event | Jira status |
 |---|---|
@@ -279,7 +279,7 @@ With `JIRA_PROVIDER=rest`, `event.sh` also syncs workflow checkpoints to Jira us
 
 Include `type=` on the first event, as the ticket skill requires. A feature/bug `done ok` never substitutes for successful staging. Other events, including failed staging, do not transition Jira. The mock provider records events without changing Jira.
 
-Repeated checkpoints check the live status before transitioning. Concurrent syncs sharing an events directory are serialized per ticket. Jira errors are printed to stderr with the ticket, checkpoint, and recovery advice; the local event is retained and `event.sh` still exits successfully. Retry the same event after fixing the error. Requests time out after 15 seconds; waiting for another sync times out after 60 seconds. If a process is killed while syncing, remove the named `.jira-lock` directory only after confirming no sync is running. Use a shared events directory for agents working on the same ticket.
+With REST, repeated checkpoints check the live status before transitioning. Concurrent syncs sharing an events directory are serialized per ticket. Jira errors are printed to stderr with the ticket, checkpoint, and recovery advice; the local event is retained and `event.sh` still exits successfully. Retry the same event after fixing the error. Requests time out after 15 seconds; waiting for another sync times out after 60 seconds. If a process is killed while syncing, remove the named `.jira-lock` directory only after confirming no sync is running. Use a shared events directory for agents working on the same ticket.
 
 ## Dashboard
 
