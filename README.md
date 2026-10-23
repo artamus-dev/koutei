@@ -257,7 +257,7 @@ node <kit>/skills/ticket/scripts/issue.mjs https://github.com/acme/app/issues/41
 
 The helper returns `{id, title, type, url, status, labels, description, acceptance, source}`. IDs include the repository (`acme/app#412`) to distinguish issues across repositories. Labels `bug`, `spike`, `investigate` or `investigation` select the work type; other issues default to feature. Acceptance criteria are Markdown list items under an Acceptance criteria heading.
 
-Dashboard events record workflow progress locally. After verified staging, or delivery of a spike/investigation report, run the helper with `--close`; it verifies the resulting closed state. Failed or skipped staging leaves feature/bug issues open. Use `Refs <issue-url>` in PR bodies to preserve this staging gate. See [issue completion](skills/ticket/SKILL.md#github-issue-completion) for resume and failure handling.
+Dashboard events record workflow progress locally. After verified staging, delivery of a spike/investigation report, or a merge in a repo set to `Completion: merge`, run the helper with `--close`; it verifies the resulting closed state. Failed or skipped staging leaves feature/bug issues open unless the repo completes at merge. Use `Refs <issue-url>` in PR bodies to preserve this staging gate. See [issue completion](skills/ticket/SKILL.md#github-issue-completion) for resume and failure handling.
 
 
 ## Dashboard
@@ -334,6 +334,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 |---|---|---|---|
 | `KOUTEI_HOME` | `~/.koutei` | `event.sh`, dashboard | Where events are written and read |
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
+| `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides a repo's `Completion:` line in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
 | `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` line in a repo's AGENTS.md overrides it per repo |
 | `CHAT_PROVIDER` | first configured | `chat.mjs`, `notify.sh`, review duty | `slack`, `slack-webhook`, `teams`, `stdout` or `none` |

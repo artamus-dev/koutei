@@ -166,6 +166,7 @@ T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) =>
 });
 
 const last = (r) => r.lines[r.lines.length - 1];
+const statuses = (events, stage) => events.filter((e) => e.stage === stage).map((e) => e.status);
 
 function gate(t, seq, args = ["--merge", "--timeout", "1"], env = {}) {
   const ctx = mkCtx(t);
@@ -502,6 +503,16 @@ T("a merged PR hands the card to staging verification with a resume command", (t
     assert.match(ticket.detail, /wait-staging\.sh' /);
     assert.ok(ticket.detail.includes(MERGE_SHA));
   }
+});
+
+T("merge completion finishes the ticket at merge with no staging gate", (t) => {
+  const { r, events } = gate(t, [snap({ state: "MERGED", mergeCommit: { oid: MERGE_SHA } })], undefined, { COMPLETION: "merge" });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(last(r), MERGE_SHA);
+  assert.deepEqual(statuses(events, "staging"), []);
+  const [ticket] = fold(events);
+  assert.equal(ticket.done, true);
+  assert.equal(ticket.events.at(-1).completion, "merge");
 });
 
 T("staging reports a failed deploy with its link", (t) => {

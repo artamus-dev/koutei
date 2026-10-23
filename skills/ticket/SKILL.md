@@ -29,7 +29,7 @@ For token usage, export `TICKET_AGENT_USAGE` as the runtime's JSON usage object 
 
 Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.
 
-The dashboard tracks workflow stages; GitHub Issues track open/closed state. After `staging ok`, or `done ok` for spikes and investigations, run `node <skill>/scripts/issue.mjs <issue-url> --close`. It reads the current state, closes an open issue, then re-reads to verify closure. Report failures as pending and retry on resume. Feature/bug `done ok`, failed staging and skipped staging leave the issue unchanged. On resume, reconcile the latest successful completion checkpoint instead of replaying older events.
+The dashboard tracks workflow stages; GitHub Issues track open/closed state. After `staging ok`, `done ok` for spikes and investigations, or `done ok` with `completion=merge` (repo set to `Completion: merge`), run `node <skill>/scripts/issue.mjs <issue-url> --close`. It reads the current state, closes an open issue, then re-reads to verify closure. Report failures as pending and retry on resume. Feature/bug `done ok` without `completion=merge`, failed staging and skipped staging leave the issue unchanged. On resume, reconcile the latest successful completion checkpoint instead of replaying older events.
 
 Use `Refs <issue-url>` in PR bodies so merging does not automatically close the issue before staging verification. Scripts only record dashboard events; after background helpers finish, apply the completion rule above yourself.
 
@@ -203,6 +203,8 @@ Run it as a background command when the harness supports that, otherwise in a se
 - GitHub does not let authors approve their own PRs. Pass `--no-approval` only when the user explicitly says the PR can merge on green CI alone.
 
 ## 8. Staging (feature, bug)
+
+Skip this step when `<skill>/scripts/completion.sh` prints `merge` (repo AGENTS.md has `Completion: merge`): `wait-pr.sh --merge` already records `done ok` at the merge.
 
 ```sh
 TICKET=<id> <skill>/scripts/wait-staging.sh <merge-sha> --timeout 90
