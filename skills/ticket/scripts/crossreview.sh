@@ -2,6 +2,7 @@
 # Codex reviews HEAD against <base>, using OCR file selection/rules and CodeRabbit findings.
 # OCR and CodeRabbit run here on the host: Codex's read-only sandbox blocks their network and cache writes.
 # Usage: crossreview.sh <base> [outdir]
+# Env: SKIP_CODERABBIT=1 skips CodeRabbit; OCR and Codex still run.
 # Exit: 0 pass, 1 fixes needed, 2 review incomplete (a reviewer failed; do not substitute another).
 # With TICKET set, records review events for the dashboard.
 set -euo pipefail
@@ -18,7 +19,7 @@ cd "$root"
 git fetch -q origin "$base"
 mb=$(git merge-base "origin/$base" HEAD)
 incomplete=0
-ev wait "OCR, CodeRabbit and Codex reviewing against $base"
+ev wait "Cross-review against $base (SKIP_CODERABBIT=${SKIP_CODERABBIT:-0})"
 
 ocr delegate preview --from "$mb" --to HEAD --color never > "$out/ocr-preview.txt"
 ocr delegate preview --from "$mb" --to HEAD --color never -f json \
@@ -35,6 +36,10 @@ else
   echo "OCR selected no files; Codex reviews every changed file without OCR rules." > "$out/ocr-rules.md"
 fi
 
+if [ "${SKIP_CODERABBIT:-0}" = 1 ]; then
+  echo "CodeRabbit skipped (SKIP_CODERABBIT=1); OCR and Codex still run." >&2
+  : > "$out/coderabbit-findings.jsonl"
+else
 echo "Running CodeRabbit (takes a few minutes)..." >&2
 if coderabbit review --agent --base-commit "$mb" > "$out/coderabbit.jsonl" 2> "$out/coderabbit.err" \
   && grep '"type":"complete"' "$out/coderabbit.jsonl" | grep -q '"outcome":"completed"'; then
@@ -47,6 +52,7 @@ else
   incomplete=1
   : > "$out/coderabbit-findings.jsonl"
   echo "CodeRabbit failed; see $out/coderabbit.err" >&2
+fi
 fi
 
 cat > "$out/schema.json" <<'JSON'

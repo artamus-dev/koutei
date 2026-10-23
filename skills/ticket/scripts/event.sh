@@ -11,9 +11,11 @@ set -uo pipefail
 dir=${TICKET_TO_SHIP_HOME:-$HOME/.ticket-to-ship}/events
 mkdir -p "$dir" || exit 0
 
-node - "$dir" "$@" <<'JS' || echo "event.sh: could not record event" >&2
+here=$(cd "$(dirname "$0")" && pwd)
+node - "$dir" "$here/jira.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
 const fs = require("fs"), path = require("path");
-const [dir, ticket, stage, status, ...rest] = process.argv.slice(2);
+const { pathToFileURL } = require("url");
+const [dir, jira, ticket, stage, status, ...rest] = process.argv.slice(2);
 const e = { ts: new Date().toISOString(), ticket, stage, status };
 for (const arg of rest) {
   const i = arg.indexOf("=");
@@ -24,6 +26,34 @@ for (const arg of rest) {
   } else e[k] = v;
 }
 const file = path.join(dir, ticket.replace(/[^A-Za-z0-9._-]/g, "_") + ".jsonl");
-fs.appendFileSync(file, JSON.stringify(e) + "\n");
+let recorded = false;
+function record() {
+  fs.appendFileSync(file, JSON.stringify(e) + "\n");
+  recorded = true;
+}
+if (process.env.JIRA_PROVIDER && process.env.JIRA_PROVIDER !== "mock") {
+  import(pathToFileURL(jira).href)
+    .then(async ({ syncEvent }) => {
+      const lock = file + ".jira-lock";
+      const deadline = Date.now() + 60000;
+      while (true) {
+        try { fs.mkdirSync(lock); break; }
+        catch (err) {
+          if (err.code !== "EEXIST") throw err;
+          if (Date.now() >= deadline) throw new Error(`Jira sync lock busy: ${lock}. If no sync process is running, remove this directory and retry.`);
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+      }
+      try {
+        record();
+        await syncEvent(e, fs.readFileSync(file, "utf8").trim().split("\n").map(JSON.parse));
+      }
+      finally { fs.rmdirSync(lock); }
+    })
+    .catch((err) => {
+      if (!recorded) record();
+      console.error(`event.sh: Jira sync failed for ${ticket} (${stage} ${status}): ${err.message} Retry the same event after fixing Jira access/configuration.`);
+    });
+} else record();
 JS
 exit 0

@@ -86,6 +86,41 @@ export function normalize(raw, source, base = DEFAULT_BASE) {
   };
 }
 
+async function request(key, suffix, env, body) {
+  const missing = ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN"].filter((n) => !env[n]);
+  if (missing.length) throw new Error(`Missing env: ${missing.join(", ")}`);
+  if (!KEY_RE.test(key)) throw new Error(`Invalid issue key: ${key}`);
+  const base = env.JIRA_BASE_URL.replace(/\/+$/, "");
+  const auth = Buffer.from(`${env.JIRA_EMAIL}:${env.JIRA_API_TOKEN}`).toString("base64");
+  const res = await fetch(`${base}/rest/api/3/issue/${key}${suffix}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: `Basic ${auth}`, Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`Jira request for ${key} failed: HTTP ${res.status}. Check credentials, issue access and transition permissions.`);
+  return res;
+}
+
+export async function syncEvent(event, history, env = process.env) {
+  if ((env.JIRA_PROVIDER || "mock") === "mock") return;
+  if (env.JIRA_PROVIDER !== "rest") throw new Error(`Unknown JIRA_PROVIDER: ${env.JIRA_PROVIDER}`);
+  let target;
+  if (event.stage === "classify" && event.status === "wait") target = "To Do";
+  if (["classify", "workspace", "implement"].includes(event.stage) && event.status === "start") target = "In Progress";
+  if (event.stage === "ask" && event.status === "ok") target = "In Review";
+  if (event.stage === "staging" && event.status === "ok") target = "Done";
+  const type = [...history, event].findLast((e) => e.type)?.type;
+  if (event.stage === "done" && event.status === "ok" && ["spike", "investigate"].includes(type)) target = "Done";
+  if (!target) return;
+  const issue = await getIssue(event.ticket, env);
+  if (issue.status.toLowerCase() === target.toLowerCase()) return;
+  const { transitions } = await (await request(event.ticket, "/transitions", env)).json();
+  const transition = transitions.find((t) => t.to?.name?.toLowerCase() === target.toLowerCase() && t.isAvailable !== false);
+  if (!transition) throw new Error(`No supported transition for ${event.ticket} from ${issue.status} to ${target}. Check the Jira workflow and transition conditions.`);
+  await request(event.ticket, "/transitions", env, { transition: { id: transition.id } });
+}
+
 export async function getIssue(key, env = process.env) {
   const provider = env.JIRA_PROVIDER || "mock";
   if (provider === "mock") {
@@ -96,16 +131,8 @@ export async function getIssue(key, env = process.env) {
     return normalize(raw, "jira-mock", env.JIRA_BASE_URL || DEFAULT_BASE);
   }
   if (provider === "rest") {
-    const missing = ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN"].filter((n) => !env[n]);
-    if (missing.length) throw new Error(`Missing env: ${missing.join(", ")}`);
-    if (!KEY_RE.test(key)) throw new Error(`Invalid issue key: ${key}`);
-    const base = env.JIRA_BASE_URL.replace(/\/+$/, "");
-    const auth = Buffer.from(`${env.JIRA_EMAIL}:${env.JIRA_API_TOKEN}`).toString("base64");
-    const res = await fetch(`${base}/rest/api/3/issue/${key}?fields=${FIELDS}`, {
-      headers: { Authorization: `Basic ${auth}`, Accept: "application/json" },
-    });
-    if (!res.ok) throw new Error(`Jira request for ${key} failed: HTTP ${res.status}`);
-    return normalize(await res.json(), "jira-rest", base);
+    const res = await request(key, `?fields=${FIELDS}`, env);
+    return normalize(await res.json(), "jira-rest", env.JIRA_BASE_URL);
   }
   throw new Error(`Unknown JIRA_PROVIDER: ${provider}`);
 }

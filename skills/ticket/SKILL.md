@@ -3,7 +3,7 @@ name: ticket
 description: Take a Jira ticket (key, URL or pasted text) from implementation through Codex cross-review, evidence, PR, Slack review request, gated squash-merge and staging notice. Handles features, bugfixes, spikes and investigations. Use when the user pastes a ticket, or says "/ticket", "work this ticket", "ship this ticket".
 ---
 
-Scripts live in this skill's `scripts/` directory; call them by absolute path. They need `git`, `gh`, `node`, `ocr`, `coderabbit` and `codex`, and work in any harness. Follow your global session rules (worktree locks, handoffs, commit attribution) alongside these steps.
+Scripts live in this skill's `scripts/` directory; call them by absolute path. They need `git`, `gh`, `node`, `ocr` and `codex`; `coderabbit` is needed when its review is enabled. They work in any harness. Follow your global session rules (worktree locks, handoffs, commit attribution) alongside these steps.
 
 ## Dashboard events
 
@@ -60,10 +60,10 @@ Commit with conventional messages. Stage files by name.
 ## 3. Cross-review (feature, bug)
 
 ```sh
-TICKET=<id> <skill>/scripts/crossreview.sh <base>
+TICKET=<id> SKIP_CODERABBIT=1 <skill>/scripts/crossreview.sh <base>
 ```
 
-It runs OCR file selection and rules plus a CodeRabbit review on the host, then has Codex review `merge-base..HEAD` read-only and return P1/P2 findings as JSON (artifacts in `<git-dir>/crossreview/`).
+For now, skip CodeRabbit with `SKIP_CODERABBIT=1`. OCR still selects files and rules on the host, then Codex reviews `merge-base..HEAD` read-only and returns P1/P2 findings as JSON (artifacts in `<git-dir>/crossreview/`). Record `CodeRabbit: skipped` in the PR's cross-review summary. Omit the flag to restore CodeRabbit review.
 
 - exit 0: pass, continue.
 - exit 1: fix each valid finding, rerun affected tests, commit, rerun. At most 3 rounds, then report remaining findings to the user and stop.
