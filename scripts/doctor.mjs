@@ -96,20 +96,12 @@ const claudeServers = {
 const health = [];
 // Target relevant servers: `mcp list` would start unrelated configured servers too.
 for (const [name, config] of Object.entries(claudeServers)) {
-  if (!/atlassian|jira|slack/i.test(`${name} ${config?.url || ""} ${config?.args || ""}`)) continue;
+  if (!/slack/i.test(`${name} ${config?.url || ""} ${config?.args || ""}`)) continue;
   const result = command("claude", ["mcp", "get", name]);
   if (result.status === 0 && /(?:✓|✔).*Connected\b/i.test(result.stdout)) health.push(name);
 }
-report("Claude Code Atlassian MCP", health.some(name => /atlassian|jira/i.test(name) || /atlassian|jira/i.test(JSON.stringify(claudeServers[name]))) ? "ok" : "missing", "Configure Atlassian with claude mcp add, then run claude mcp login <name>; verify with claude mcp get <name>");
 const codex = command("codex", ["mcp", "list", "--json"]);
 const servers = codex.status === 0 ? json(codex.stdout) : null;
-const atlassian = Array.isArray(servers) ? servers.filter(server => server.enabled !== false && /atlassian|jira/i.test(server.name)) : [];
-let codexHealthy = false;
-for (const server of atlassian) {
-  // Codex owns OAuth credentials; a standalone HTTP probe cannot use them.
-  if (server.auth_status === "o_auth" || await reachable(server.transport || {})) { codexHealthy = true; break; }
-}
-report("Codex Atlassian MCP", codexHealthy ? "ok" : "missing", "Configure Atlassian with codex mcp add, authenticate with codex mcp login <name>, and check the server transport/credentials");
 let slack = Boolean(env.SLACK_WEBHOOK_URL?.trim()) || health.some(name => /slack/i.test(name) || /slack/i.test(JSON.stringify(claudeServers[name])));
 if (!slack && Array.isArray(servers)) {
   for (const server of servers.filter(server => server.enabled !== false && /slack/i.test(server.name))) {

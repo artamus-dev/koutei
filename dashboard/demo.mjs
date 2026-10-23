@@ -3,7 +3,7 @@
 // state is { events: demoEvents(now), step: 0 } and is mutated: the event is appended, and the ticket is reset after "done".
 
 const MIN = 60000;
-const JIRA = "https://jira.acme.test/browse/";
+const ISSUES = "https://github.com/acme/app/issues/";
 const PR = (repo, n) => `https://github.acme.test/${repo}/pull/${n}`;
 const JENKINS = (job, n) => `https://jenkins.acme.test/job/${job}/job/master/${n}/`;
 
@@ -15,7 +15,7 @@ function ticket(key, meta, steps, now) {
     stage,
     status,
     ...(detail ? { detail } : {}),
-    ...(i === 0 ? { title: meta.title, type: meta.type, repo: meta.repo, url: JIRA + key } : {}),
+    ...(i === 0 ? { title: meta.title, type: meta.type, repo: meta.repo, url: ISSUES + key.replace(/\D/g, "") } : {}),
     ...extra,
   }));
 }

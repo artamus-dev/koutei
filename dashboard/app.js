@@ -79,7 +79,6 @@ function linkText(url) {
 function sourceName(url) {
   try {
     const host = new URL(url).hostname;
-    if (/jira|atlassian/i.test(host)) return "Jira";
     if (/linear/i.test(host)) return "Linear";
     if (/github/i.test(host)) return "GitHub issue";
     return host;
@@ -554,7 +553,7 @@ function messageEl() {
     const events = /[\\/]events[\\/]?$/.test(state.home) ? state.home : `${state.home.replace(/[\\/]$/, "")}/events`;
     return h("div", { class: "msg" },
       h("h2", {}, "No tickets on the rail yet"),
-      h("p", {}, "Paste a Jira ticket into Claude Code or Codex with ", h("code", {}, "/ticket"), `. Events land in ${events}.`),
+      h("p", {}, "Paste a GitHub issue into Claude Code or Codex with ", h("code", {}, "/ticket"), `. Events land in ${events}.`),
       h("p", {}, "Preview with sample data: ", h("code", {}, "node dashboard/server.mjs --demo")));
   }
   if (!state.tickets.some((t) => matches(t))) {
@@ -717,10 +716,13 @@ function receiptEl(t) {
         h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "", now })))),
       t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.needsDetail))),
     h("hr", { class: "perf" }),
-    (t.sessionId || t.model || t.harness) && h("section", { class: "r-sec" },
+    (t.sessionId || t.model || t.harness || t.reasoning || t.usage) && h("section", { class: "r-sec" },
       h("h3", {}, "Agent"),
       t.harness && h("p", {}, "Harness: ", h("span", {}, t.harness)),
       t.model && h("p", {}, "Model: ", h("span", { class: "mono agent-id" }, t.model)),
+      h("p", {}, "Reasoning level: ", h("span", {}, t.reasoning || "Unavailable")),
+      h("p", {}, "Tokens: ", h("span", { class: "mono" }, t.usage ? `${t.usage.total.toLocaleString()} total · ${t.usage.input.toLocaleString()} input · ${t.usage.output.toLocaleString()} output` : "Unavailable")),
+      t.usage && h("p", { class: "note" }, `Input includes ${t.usage.cached.toLocaleString()} cached reads and ${t.usage.cacheWrite.toLocaleString()} cache writes. Reported usage across ticket sessions.`),
       t.sessionId && h("p", {}, "Session ID: ", h("code", { class: "agent-id" }, t.sessionId)),
       t.sessionId && !state.archived && h("button", { class: "session-copy", type: "button", onclick: copySession }, "Copy session ID"),
       t.sessionId && copyStatus),

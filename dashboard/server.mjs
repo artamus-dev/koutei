@@ -96,9 +96,9 @@ function clearEvents() {
     if (!files.length) return null;
     const locks = [];
     try {
-      // Share event.sh's locks so Jira sync can finish reading its recorded history.
+      // Serialize archive requests for each event file.
       for (const file of files) {
-        const lock = path.join(eventsDir, `${file}.jira-lock`);
+        const lock = path.join(eventsDir, `${file}.event-lock`);
         try { fs.mkdirSync(lock); }
         catch (err) { if (err.code === "EEXIST") err.code = "EBUSY"; throw err; }
         locks.push(lock);

@@ -24,8 +24,8 @@ function run(t, { gitconfig = "" } = {}) {
   }
   const bin = path.join(dir, "bin");
   fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "codex"), '#!/bin/sh\necho \'[{"name":"atlassian"}]\'\n', { mode: 0o755 });
-  fs.writeFileSync(path.join(bin, "codex.cmd"), '@echo [{"name":"atlassian"}]\r\n');
+  fs.writeFileSync(path.join(bin, "codex"), '#!/bin/sh\necho \'[{"name":"unrelated"}]\'\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, "codex.cmd"), '@echo [{"name":"unrelated"}]\r\n');
   const cfg = path.join(dir, "gitconfig");
   fs.writeFileSync(cfg, gitconfig.replaceAll("$DIR", fwd(dir)));
   const env = { ...process.env, HOME: fwd(home), USERPROFILE: home, CLAUDE_CONFIG_DIR: fwd(claude), CODEX_HOME: fwd(codex), PATH: bin + path.delimiter + process.env.PATH, GIT_CONFIG_GLOBAL: fwd(cfg), GIT_CONFIG_NOSYSTEM: "1", XDG_CONFIG_HOME: fwd(path.join(home, ".config")) };

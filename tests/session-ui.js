@@ -4,7 +4,7 @@ async (page) => {
   await page.goto("about:blank");
   await page.unroute("**/api/events");
   const id = "fake-session-<original>-123";
-  let metadata = { sessionId: id, model: "example-model", harness: "Codex" };
+  let metadata = { sessionId: id, model: "example-model", harness: "Codex", reasoning: "high", usage: { input: 1000, output: 200, cached: 400, cacheWrite: 0, total: 1200 } };
   await page.route("**/api/events", route => route.fulfill({ json: { events: [{
     ts: "2026-10-23T12:00:00Z", ticket: "DEMO-SESSION", title: "Session details example",
     stage: "implement", status: "start", ...metadata,
@@ -24,6 +24,8 @@ async (page) => {
   await receipt.getByText(id, { exact: true }).waitFor();
   await receipt.getByText("example-model", { exact: true }).waitFor();
   await receipt.getByText("Codex", { exact: true }).waitFor();
+  await receipt.getByText("high", { exact: true }).waitFor();
+  await receipt.getByText("1,200 total · 1,000 input · 200 output", { exact: true }).waitFor();
   const copy = receipt.getByRole("button", { name: "Copy session ID", exact: true });
   await copy.click();
   if ((await receipt.textContent()).includes("Session ID copied")) throw new Error("Premature success");

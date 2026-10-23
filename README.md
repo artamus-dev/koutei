@@ -13,7 +13,7 @@ It also works the other side of review: **review duty** watches for PRs you are 
 - [Usage](#usage)
 - [Review duty](#review-duty)
 - [Chat: Slack, Teams](#chat-slack-teams)
-- [Jira tickets](#jira-tickets)
+- [GitHub Issues](#github-issues)
 - [Dashboard](#dashboard)
 - [Tests](#tests)
 - [Configuration](#configuration)
@@ -84,17 +84,13 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
 
    Setup creates agent skill directories, links Koutei's `ticket`, `prerelease` and `review-duty`, and installs missing `pr`, `tdd`, `playwright-cli` and `impeccable` skills for both agents. It downloads complete skill folders from `mattpocock/skills`, `microsoft/playwright-cli` and `pbakaus/impeccable` using Git. Existing skills and links are preserved, including broken links (repair those manually using the reported path).
 
-   It registers the [Atlassian MCP](https://atlassian.github.io/atlassian-mcp-server/) in Claude Code's user `.claude.json` and Codex's `config.toml`, using `https://mcp.atlassian.com/v2/mcp`. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` override agent homes. Existing Jira MCP entries are preserved, even when disabled or unhealthy; setup reports the skip so you can repair or authorize that entry. Unrelated configuration values stay intact. Unreadable/invalid configuration is skipped with an error, never replaced. Re-running setup preserves installed skills and avoids duplicate MCP entries. Setup also retains the history migration and global `.koutei/` ignore behavior.
+   Setup preserves existing agent configuration. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` override agent homes. Issue access uses your existing `gh auth login` credentials.
 
-4. Complete the manual authorization steps printed by setup:
+4. Verify setup:
 
    ```sh
-   claude                      # run /mcp and authorize Atlassian
-   codex mcp login atlassian    # substitute the existing Jira server name if preserved
    SKIP_CODERABBIT=1 node ~/projects/koutei/scripts/doctor.mjs
    ```
-
-   CLI installation, CLI logins and OAuth authorization remain manual. Setup prints exact installation/login commands; it does not run them. Install missing tools, resolve any reported skips, rerun setup, then rerun doctor. Use `SKIP_CODERABBIT=0` if you intend to run CodeRabbit reviews.
 
 5. Connect chat (see [Chat](#chat-slack-teams)). In Claude, authorize the Slack connector (`/mcp`, or claude.ai connector settings). In Codex, enable the Slack app under connectors. Invite it to `#code-review`. For headless runs (review duty, launchd), also create a Slack app with a bot token, or a Teams Workflows webhook.
 
@@ -121,8 +117,7 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
 ## Usage
 
 Check your setup from a terminal with `node scripts/doctor.mjs` or `npm run doctor`.
-Doctor reports each CLI, login, skill installation, Atlassian MCP connection for
-Claude Code and Codex, and Slack connector or webhook, with fixes for failures.
+Doctor reports each CLI, login, skill installation, Slack connector or webhook, with fixes for failures.
 `/ticket` runs it before fetching or classifying work and stops on any required
 failure. CodeRabbit and its login are required by default, matching standalone
 `crossreview.sh`. Use `SKIP_CODERABBIT=1 npm run doctor` when skipping its review;
@@ -160,7 +155,7 @@ Acceptance criteria:
 - Empty state when there are none
 ```
 
-Or give just the Jira key or URL: `/ticket PAY-412`. The skill fetches the issue through `jira.mjs` (see [Jira tickets](#jira-tickets)). Force a work type with a prefix: `/ticket bug: ...`, `/ticket spike: ...`, `/ticket investigate: ...`. Without one, the skill infers it from the issue type, labels and wording.
+Or give a GitHub issue number or URL: `/ticket 412`. Force a work type with `/ticket bug: ...`, `/ticket spike: ...` or `/ticket investigate: ...`; otherwise infer it from labels and wording.
 
 Spikes deliver a standalone HTML report at `~/.koutei/reports/<ticket>.html` (or `.md` when requested), then mark Done and remove the local prototype worktree and branch. They never push or request a PR review. The report covers the question, answer, evidence, options and tradeoffs, recommendation, and follow-up tickets. Its link appears in the dashboard's Done stage and event log. `KOUTEI_HOME` moves both events and reports.
 
@@ -251,47 +246,19 @@ node skills/ticket/scripts/chat.mjs notify "Ready to test in staging: PAY-412"
 node skills/ticket/scripts/chat.mjs reply <pr-url> "Status update"    # threads on Slack
 ```
 
-## Jira tickets
+## GitHub Issues
 
-`skills/ticket/scripts/jira.mjs` turns a Jira issue into the one shape the skill works from:
+Fetch an issue from the target repository with authenticated GitHub CLI:
 
 ```sh
-node skills/ticket/scripts/jira.mjs PAY-412
+node <kit>/skills/ticket/scripts/issue.mjs 412
+node <kit>/skills/ticket/scripts/issue.mjs https://github.com/acme/app/issues/412
 ```
 
-```json
-{ "id": "PAY-412", "title": "Show pending transfers on the dashboard", "type": "feature",
-  "url": "https://acme.atlassian.net/browse/PAY-412", "status": "To Do", "priority": "Medium",
-  "labels": [], "description": "...", "acceptance": ["Pending transfers appear above ...", "..."],
-  "source": "jira-mock" }
-```
+The helper returns `{id, title, type, url, status, labels, description, acceptance, source}`. IDs include the repository (`acme/app#412`) to distinguish issues across repositories. Labels `bug`, `spike`, `investigate` or `investigation` select the work type; other issues default to feature. Acceptance criteria are Markdown list items under an Acceptance criteria heading.
 
-- `type` comes from labels first (`spike`, `investigation`), then the issue type (`Bug` -> bug, `Spike` -> spike, `Investigation`/`Research` -> investigate, anything else -> feature).
-- `acceptance` is the list under an "Acceptance criteria" heading or paragraph in the description, in Atlassian Document Format or plain text.
+Dashboard events record workflow progress locally. After verified staging, or delivery of a spike/investigation report, run the helper with `--close`; it verifies the resulting closed state. Failed or skipped staging leaves feature/bug issues open. Use `Refs <issue-url>` in PR bodies to preserve this staging gate. See [issue completion](skills/ticket/SKILL.md#github-issue-completion) for resume and failure handling.
 
-Where the issue comes from is one switch, `JIRA_PROVIDER`:
-
-| Provider | How | When |
-|---|---|---|
-| `mock` (default) | Reads `tests/fixtures/jira/issues.json` (or `$JIRA_FIXTURES`), which holds raw Jira REST v3 issues | Now, and in tests |
-| `rest` | `GET $JIRA_BASE_URL/rest/api/3/issue/<KEY>` with `JIRA_EMAIL` + `JIRA_API_TOKEN` (an [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens)) | Going live from any agent or terminal |
-| Atlassian MCP | The agent fetches the issue through a connected Jira/Atlassian MCP; raw Jira JSON can be piped into `jira.mjs --normalize` | Default for `/ticket` in Claude Code and Codex after MCP authorization |
-
-The ticket skill prefers a connected Jira/Atlassian MCP with issue-read and transition tools for live tickets. The agent performs and verifies checkpoint transitions through those tools, keeping `JIRA_PROVIDER=mock` in script shells to disable duplicate REST writes. This does not fetch fixtures: live issue reads use MCP. See [Jira status sync](skills/ticket/SKILL.md#jira-status-sync) for the procedure and resume behavior. The dashboard itself only reads local progress events.
-
-For standalone scripts or sessions without MCP, set `JIRA_PROVIDER=rest` and the three variables above. The REST provider works from a terminal, cron, or either agent harness. Without MCP or configured REST, local events still update the dashboard but Jira remains unchanged. Both routes use these checkpoints; with REST, `event.sh` performs the sync automatically using supported transitions resolved by destination status name:
-
-| Event | Jira status |
-|---|---|
-| `classify wait` (queued before work) | To Do |
-| `classify start`, `workspace start`, `implement start` | In Progress |
-| `ask ok` (submitted for human review) | In Review |
-| `staging ok` | Done |
-| `done ok` with recorded `type=spike` or `type=investigate` | Done |
-
-Include `type=` on the first event, as the ticket skill requires. A feature/bug `done ok` never substitutes for successful staging. Other events, including failed staging, do not transition Jira. The mock provider records events without changing Jira.
-
-With REST, repeated checkpoints check the live status before transitioning. Concurrent syncs sharing an events directory are serialized per ticket. Jira errors are printed to stderr with the ticket, checkpoint, and recovery advice; the local event is retained and `event.sh` still exits successfully. Retry the same event after fixing the error. Requests time out after 15 seconds; waiting for another sync times out after 60 seconds. If a process is killed while syncing, remove the named `.jira-lock` directory only after confirming no sync is running. Use a shared events directory for agents working on the same ticket.
 
 ## Dashboard
 
@@ -317,7 +284,7 @@ npm run demo               # same UI with clearly fake sample tickets; one ticke
 
 ![List view with a progress strip per ticket](docs/images/dashboard-list.png)
 
-How it gets its data: the skill and scripts append one JSON line per transition to `~/.koutei/events/<ticket>.jsonl` (`KOUTEI_HOME` moves it). The server watches that folder and pushes updates over Server-Sent Events; nothing is polled from GitHub or Jira. Record an event by hand with:
+How it gets its data: the skill and scripts append one JSON line per transition to `~/.koutei/events/<ticket>.jsonl` (`KOUTEI_HOME` moves it). The server watches that folder and pushes updates over Server-Sent Events; nothing is polled from GitHub. Record an event by hand with:
 
 ```sh
 skills/ticket/scripts/event.sh PAY-412 evidence needs "Attach 3 screenshots to PR #418"
@@ -344,10 +311,10 @@ The server binds to `127.0.0.1` only and serves a fixed list of app files plus `
 npm test                   # node --test tests/
 ```
 
-The end-to-end suite (53 tests, about a minute) needs `bash`, `git`, `jq` and Node 20+, and makes no network calls. It drives the real scripts against a temporary git origin, a fake `gh` (`tests/fakes/gh.mjs`, scripted per test) and the Jira mock:
+The end-to-end suite needs `bash`, `git`, `jq` and Node 20+, and makes no network calls. It drives the real scripts against a temporary git origin, a fake `gh` (`tests/fakes/gh.mjs`, scripted per test) and local issue fixtures:
 
-- **Jira**: tickets are fetched through the mock; a local fake Jira HTTP server covers checkpoint transitions, serial/concurrent repeats, failed staging, findings delivery, denied/missing transitions, and retry/config errors.
-- **Feature ticket**: goes from Jira through a worktree, commit, PR, gated merge (a stale approval is refused until the current head is approved) and staging, and ends done in the dashboard model.
+- **GitHub Issues**: normalization, work types, acceptance criteria, verified closure, repeated closure, invalid inputs and CLI failures.
+- **Feature ticket**: goes from a GitHub issue through a worktree, commit, PR, gated merge (a stale approval is refused until the current head is approved) and staging, and ends done in the dashboard model.
 - **Merge gate**: refuses failed checks, conflicts, requested changes, drafts, stale approvals, missing checks and a head that moves before the merge.
 - **Staging**: covers a failed deploy, a missing deploy check, and a custom `STAGING_CHECK`.
 - **Spike and investigation**: both take their shorter paths.
@@ -365,9 +332,6 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 
 | Variable | Default | Used by | Purpose |
 |---|---|---|---|
-| `JIRA_PROVIDER` | `mock` | `jira.mjs` | `mock` or `rest` |
-| `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | unset | `jira.mjs` (rest) | Jira Cloud site and API token |
-| `JIRA_FIXTURES` | `tests/fixtures/jira/issues.json` | `jira.mjs` (mock) | Alternative fixture file |
 | `KOUTEI_HOME` | `~/.koutei` | `event.sh`, dashboard | Where events are written and read |
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
@@ -397,7 +361,6 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `wait-pr.sh <pr> [--merge] [--no-approval] [--timeout MIN]` | 0 ready or merged, 1 needs work, 2 timeout | Merge commit SHA on the last line after merging. Logs `review=stale` while the only approval is on an older commit |
 | `wait-staging.sh <sha> [--timeout MIN]` | 0 deployed, 1 failed, 2 timeout or no matching check | The deploy check's details URL (your Jenkins build) |
 | `event.sh <ticket> <stage> <status> [detail] [key=value ...]` | 0 (never fails the caller) | Appends one dashboard event |
-| `jira.mjs <KEY>` or `jira.mjs --normalize < raw.json` | 0 ok, 1 unknown issue or bad config | Normalized ticket JSON |
 | `report.mjs <ticket> [--markdown] < findings.json` | 0 written, 1 invalid input or write failed | Absolute report path and dashboard-relative link as JSON; six text fields described in the ticket skill |
 | `notify.sh "<msg>"` | 0 | Posts through `chat.mjs`, else a macOS notification, and echoes the message |
 | `chat.mjs notify|reply|provider` | 0 posted, 3 no provider, 1 error | Posts to Slack or Teams; `reply` threads under the Slack message that links the PR |
@@ -418,3 +381,18 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 - **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.koutei/review-duty/state.json`).
 - **Slack `not_in_channel` or `missing_scope`.** Invite the bot to the channel, and add `channels:history` (`groups:history` for private channels) and `chat:write`.
 - **Known limits.** The waiters run only while the agent session or terminal stays open; unattended monitoring needs `nohup` or a launchd job. If Jenkins batches several merges into one staging build, the deploy check lands on the newest commit, so `wait-staging.sh` on an earlier merge SHA times out: pass the newer SHA.
+
+### Ticket token usage and reasoning
+
+Ticket details show the active session's reasoning level and reported token totals across ticket sessions. `event.sh` accepts `TICKET_AGENT_REASONING` and `TICKET_AGENT_USAGE` alongside the existing model, harness and original session ID metadata. Claude Code effort falls back to `CLAUDE_EFFORT`, then `CLAUDE_CODE_EFFORT_LEVEL`. Usage must be a cumulative snapshot scoped to this ticket in that session, rather than all work previously done in the conversation:
+
+```sh
+# Codex
+export TICKET_AGENT_HARNESS=Codex TICKET_AGENT_REASONING=high
+export TICKET_AGENT_USAGE='{"input_tokens":1000,"cached_input_tokens":400,"output_tokens":200}'
+# Claude Code: also export TICKET_AGENT_SESSION_ID from the original runtime ID
+export TICKET_AGENT_HARNESS="Claude Code"
+export TICKET_AGENT_USAGE='{"input_tokens":100,"cache_read_input_tokens":400,"cache_creation_input_tokens":500,"output_tokens":200}'
+```
+
+Both examples produce 1,200 total tokens. Cached reads and cache writes are included in displayed input, never added twice. Refresh the snapshot before recording an event. Repeated snapshots replace the current session's counts; resumed sessions add their own counts. Unknown usage displays Unavailable. Runtime usage must be supplied by the agent or host; the dashboard does not scan private transcripts or infer reasoning settings from the model name. See [Codex JSON output](https://developers.openai.com/codex/noninteractive) and [Claude programmatic output](https://code.claude.com/docs/en/headless).

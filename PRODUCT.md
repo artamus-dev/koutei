@@ -27,7 +27,7 @@ Built around this exact pipeline. It knows the stages, gates and exit codes of t
 ## Operating Context
 
 - Runs on macOS with Docker available; served on localhost only, no auth, no hosting.
-- Tickets come from Jira, Linear or GitHub issues and are pasted into the agent.
+- Tickets come from GitHub Issues and are pasted into the agent.
 - Four work types with different paths: feature and bug (full pipeline), spike (local prototype then standalone HTML or Markdown report), investigation (read-only report, no branch).
 - CI is self-hosted Jenkins reporting through GitHub Checks; no GitHub Actions.
 - Agent-agnostic: Claude Code or Codex, no dependency on T3 Code.

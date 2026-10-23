@@ -27,7 +27,7 @@ if (cmd === 'git') {
 } else {
   if (process.env.BAD_CONFIG) process.exit(1);
   const file = path.join(process.env.CODEX_HOME, 'config.toml');
-  console.log(JSON.stringify(fs.existsSync(file) && fs.readFileSync(file,'utf8').includes('mcp_servers.atlassian') ? [{name:'atlassian'}] : []));
+  console.log(JSON.stringify(fs.existsSync(file) && fs.readFileSync(file,'utf8').includes('mcp_servers.unrelated') ? [{name:'unrelated'}] : []));
 }
 `);
   for (const cmd of ["git", "codex"]) {
@@ -54,14 +54,12 @@ test("setup installs complete skills in both custom homes and preserves config o
   const config = JSON.parse(fs.readFileSync(path.join(f.claude, ".claude.json")));
   assert.equal(config.theme, "mine");
   assert.equal(config.mcpServers.other.command, "mine");
-  assert.equal(config.mcpServers.atlassian.type, "http");
   const file = path.join(f.codex, "config.toml"), before = fs.readFileSync(file, "utf8");
   assert.ok(before.startsWith('# user comment\nmodel = "mine"\n'));
   const second = f.run();
   assert.equal(second.status, 0, second.stderr);
   assert.equal(fs.readFileSync(file, "utf8"), before);
   assert.match(second.stdout, /existing skill or link preserved/);
-  assert.match(second.stdout, /codex mcp login atlassian/);
 });
 
 test("install.sh creates Koutei links in fresh homes and preserves them on rerun", t => {
@@ -78,30 +76,11 @@ test("install.sh creates Koutei links in fresh homes and preserves them on rerun
   assert.equal(fs.statSync(link).ino, original);
   assert.match(second.stderr, /existing skill or link preserved/);
 });
-test("setup preserves occupied skills and malformed config, reporting why", t => {
+test("setup leaves existing agent configuration untouched", t => {
   const f = fixture(t);
-  fs.mkdirSync(path.join(f.claude, "skills", "pr"), { recursive: true });
-  fs.writeFileSync(path.join(f.claude, "skills", "pr", "mine"), "keep");
-  fs.writeFileSync(path.join(f.claude, ".claude.json"), "broken json");
-  fs.mkdirSync(f.codex);
-  fs.writeFileSync(path.join(f.codex, "config.toml"), "broken toml");
-  const result = f.run({ BAD_CONFIG: "1" });
-  assert.equal(result.status, 1);
-  assert.equal(fs.readFileSync(path.join(f.claude, ".claude.json"), "utf8"), "broken json");
-  assert.equal(fs.readFileSync(path.join(f.codex, "config.toml"), "utf8"), "broken toml");
-  assert.equal(fs.readFileSync(path.join(f.claude, "skills", "pr", "mine"), "utf8"), "keep");
-  assert.match(result.stderr, /skip Claude Code Atlassian MCP/);
-  assert.match(result.stderr, /skip Codex Atlassian MCP/);
-});
-
-test("setup preserves an existing Claude Jira entry without adding a duplicate", t => {
-  const f = fixture(t);
-  fs.mkdirSync(f.claude);
-  const file = path.join(f.claude, ".claude.json");
-  const original = '{"mcpServers":{"my-jira":{"command":"mine"}},"user":"keep"}\n';
-  fs.writeFileSync(file, original);
-  const result = f.run();
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(fs.readFileSync(file, "utf8"), original);
-  assert.match(result.stdout, /existing Jira entry preserved/);
+  fs.mkdirSync(f.claude); fs.mkdirSync(f.codex);
+  const files = [path.join(f.claude, ".claude.json"), path.join(f.codex, "config.toml")];
+  for (const file of files) fs.writeFileSync(file, "user configuration");
+  assert.equal(f.run().status, 0);
+  for (const file of files) assert.equal(fs.readFileSync(file, "utf8"), "user configuration");
 });
