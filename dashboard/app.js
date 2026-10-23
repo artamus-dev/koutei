@@ -179,6 +179,10 @@ async function clearBoard() {
   historyStatus("");
   try {
     const res = await fetch("/api/clear", { method: "POST" });
+    if (res.status === 409) {
+      historyStatus("A ticket is syncing. Wait for it to finish, then try Clear again.");
+      return;
+    }
     if (!res.ok) throw new Error();
     closeReceipt();
     $("#updates-list").replaceChildren();

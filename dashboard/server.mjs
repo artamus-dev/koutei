@@ -94,10 +94,19 @@ function clearEvents() {
   } else {
     const files = eventFiles(eventsDir);
     if (!files.length) return null;
-    const dir = path.join(archivesDir, id);
-    fs.mkdirSync(dir, { recursive: true });
-    // Keep the live directory and workflow lock directories in place for active writers.
-    for (const file of files) fs.renameSync(path.join(eventsDir, file), path.join(dir, file));
+    const locks = [];
+    try {
+      // Share event.sh's locks so Jira sync can finish reading its recorded history.
+      for (const file of files) {
+        const lock = path.join(eventsDir, `${file}.jira-lock`);
+        try { fs.mkdirSync(lock); }
+        catch (err) { if (err.code === "EEXIST") err.code = "EBUSY"; throw err; }
+        locks.push(lock);
+      }
+      const dir = path.join(archivesDir, id);
+      fs.mkdirSync(dir, { recursive: true });
+      for (const file of files) fs.renameSync(path.join(eventsDir, file), path.join(dir, file));
+    } finally { for (const lock of locks) fs.rmdirSync(lock); }
   }
   broadcast();
   return id;
@@ -140,7 +149,7 @@ const server = http.createServer((req, res) => {
     } catch (err) {
       console.error(`koutei clear: ${err.message}`);
       broadcast();
-      res.writeHead(500).end("Could not finish archiving. Check the live board and archives before retrying.");
+      res.writeHead(err.code === "EBUSY" ? 409 : 500).end(err.code === "EBUSY" ? "A ticket is syncing. Wait for it to finish, then try Clear again." : "Could not finish archiving. Check the live board and archives before retrying.");
     }
     return;
   }
