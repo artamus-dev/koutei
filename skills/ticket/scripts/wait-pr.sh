@@ -5,6 +5,16 @@
 # Prints the merge commit SHA on the last line after a merge. With TICKET set, records merge events for the dashboard.
 set -euo pipefail
 
+open_pr() {
+  [ "${KOUTEI_NO_BROWSER:-0}" != 1 ] || return 0
+  case $(uname -s) in
+    Darwin) open "$url" ;;
+    Linux) xdg-open "$url" ;;
+    MINGW*|MSYS*|CYGWIN*) MSYS2_ARG_CONV_EXCL='*' cmd.exe /c start "" "$url" ;;
+    *) return 1 ;;
+  esac >/dev/null 2>&1
+}
+
 here=$(cd "$(dirname "$0")" && pwd)
 last=
 ev() { # status detail: records only when the state changes
@@ -81,7 +91,12 @@ while :; do
   fi
 
   if [ "$ready" = 1 ]; then
-    [ "$merge" = 0 ] && { echo "Ready to merge: $url" >&2; ev needs "Ready to merge: you merge this one"; exit 0; }
+    if [ "$merge" = 0 ]; then
+      echo "Ready to merge: $url" >&2
+      ev needs "Ready to merge: you merge this one"
+      open_pr || echo "Browser opener unavailable or failed; open the PR URL above." >&2
+      exit 0
+    fi
     # Run outside any checkout so gh deletes only the remote branch and never switches local branches.
     # --match-head-commit refuses the merge if someone pushed after the checks we just read.
     (cd / && gh pr merge "$url" -R "$repo" --squash --delete-branch --match-head-commit "$head") \

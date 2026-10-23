@@ -375,6 +375,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `STAGING_CHECK` | `staging\|deploy` | `wait-staging.sh` | Case-insensitive regex for the Jenkins deploy check name |
 | `CODEX_REVIEW_EFFORT` | `high` | `crossreview.sh` | Codex reasoning effort for reviews |
 | `POLL_SECONDS` | `60` | both waiters | Poll interval |
+| `KOUTEI_NO_BROWSER` | `0` | `wait-pr.sh` | Set to `1` to disable opening the ready PR in the default browser when running without `--merge`. Opening is best effort on macOS, Linux, and Windows Git Bash |
 
 ## Scripts
 
