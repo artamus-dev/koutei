@@ -1,0 +1,3 @@
+The Bash call was blocked by a hook. The error text was:
+`PreToolUse:Bash hook error: dashboard reply: deny`
+The command `echo gate-test` never ran. I didn't try to work around the denial.
