@@ -1,7 +1,7 @@
 // Open the demo dashboard, then run with playwright-cli run-code --filename=tests/sidebar.browser.js.
 async page => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(new URL('/', page.url()).href);
+  await page.goto(page.url().split('#')[0]);
   const opener = page.locator('#rail button[data-ticket]').first();
   await opener.waitFor();
   const ticket = await opener.getAttribute('data-ticket');
