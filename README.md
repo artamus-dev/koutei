@@ -1,4 +1,4 @@
-# ticket-to-ship
+# koutei
 
 Paste a ticket into Claude Code (or Codex) and get from implementation to a merged PR and a "ready to test in staging" ping, with Codex as an independent reviewer. A second command cuts a GitHub pre-release with a changelog.
 
@@ -6,7 +6,7 @@ Nothing here depends on GitHub Actions or a specific agent app. CI is Jenkins, r
 
 It also works the other side of review: **review duty** watches for PRs you are asked to review, reviews them for you, and reports back in Slack. It approves only trivial, clean PRs.
 
-![The ticket-to-ship rail: paste a ticket, then classify, implement, cross-review, evidence, pull request, ask review, merge, staging](docs/images/how-it-works.png)
+![The koutei rail: paste a ticket, then classify, implement, cross-review, evidence, pull request, ask review, merge, staging](docs/images/how-it-works.png)
 
 - [How it works](#how-it-works)
 - [Setup (macOS)](#setup-macos)
@@ -79,11 +79,11 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
 4. Clone this repo and link the skills:
 
    ```sh
-   gh repo clone kryoware/ticket-to-ship ~/projects/ticket-to-ship
-   bash ~/projects/ticket-to-ship/install.sh
+   gh repo clone kryoware/koutei ~/projects/koutei
+   bash ~/projects/koutei/install.sh
    ```
 
-   It symlinks `ticket`, `prerelease` and `review-duty` into `~/.claude/skills`, `~/.codex/skills` and `~/.agents/skills`, whichever exist, and lists any missing CLIs.
+   It symlinks `ticket`, `prerelease` and `review-duty` into `~/.claude/skills`, `~/.codex/skills` and `~/.agents/skills`, whichever exist, moves a pre-rename history folder to `~/.koutei`, adds `.koutei/` to your global git ignore, and lists any missing CLIs.
 
 5. Connect chat (see [Chat](#chat-slack-teams)). In Claude, authorize the Slack connector (`/mcp`, or claude.ai connector settings). In Codex, enable the Slack app under connectors. Invite it to `#code-review`. For headless runs (review duty, launchd), also create a Slack app with a bot token, or a Teams Workflows webhook.
 
@@ -147,13 +147,13 @@ It shows the next tag (for example `v0.12.0-rc.1`), the target commit and the re
 Every script also works from a terminal inside the repo:
 
 ```sh
-S=~/projects/ticket-to-ship/skills/ticket/scripts
+S=~/projects/koutei/skills/ticket/scripts
 $S/crossreview.sh master                    # review the current branch against master
 $S/wait-pr.sh 412 --merge                   # merge when green and approved
 sha=$($S/wait-pr.sh 412 --merge | tail -1) && \
   url=$($S/wait-staging.sh "$sha") && \
   $S/notify.sh "Ready to test in staging: $url"
-~/projects/ticket-to-ship/skills/prerelease/scripts/prerelease.sh        # dry run
+~/projects/koutei/skills/prerelease/scripts/prerelease.sh        # dry run
 ```
 
 ## Review duty
@@ -276,7 +276,7 @@ npm run demo               # same UI with clearly fake sample tickets; one ticke
 
 ![List view with a progress strip per ticket](docs/images/dashboard-list.png)
 
-How it gets its data: the skill and scripts append one JSON line per transition to `~/.ticket-to-ship/events/<ticket>.jsonl` (`TICKET_TO_SHIP_HOME` moves it). The server watches that folder and pushes updates over Server-Sent Events; nothing is polled from GitHub or Jira. Record an event by hand with:
+How it gets its data: the skill and scripts append one JSON line per transition to `~/.koutei/events/<ticket>.jsonl` (`KOUTEI_HOME` moves it). The server watches that folder and pushes updates over Server-Sent Events; nothing is polled from GitHub or Jira. Record an event by hand with:
 
 ```sh
 skills/ticket/scripts/event.sh PAY-412 evidence needs "Attach 3 screenshots to PR #418"
@@ -327,7 +327,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `JIRA_PROVIDER` | `mock` | `jira.mjs` | `mock` or `rest` |
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | unset | `jira.mjs` (rest) | Jira Cloud site and API token |
 | `JIRA_FIXTURES` | `tests/fixtures/jira/issues.json` | `jira.mjs` (mock) | Alternative fixture file |
-| `TICKET_TO_SHIP_HOME` | `~/.ticket-to-ship` | `event.sh`, dashboard | Where events are written and read |
+| `KOUTEI_HOME` | `~/.koutei` | `event.sh`, dashboard | Where events are written and read |
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
 | `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` line in a repo's AGENTS.md overrides it per repo |
@@ -358,7 +358,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `jira.mjs <KEY>` or `jira.mjs --normalize < raw.json` | 0 ok, 1 unknown issue or bad config | Normalized ticket JSON |
 | `notify.sh "<msg>"` | 0 | Posts through `chat.mjs`, else a macOS notification, and echoes the message |
 | `chat.mjs notify|reply|provider` | 0 posted, 3 no provider, 1 error | Posts to Slack or Teams; `reply` threads under the Slack message that links the PR |
-| `review-duty.mjs [--pr <url>] [--dry-run]` | 0 ok, 1 a PR failed this pass | One review-duty pass; logs to stderr, state in `~/.ticket-to-ship/review-duty/` |
+| `review-duty.mjs [--pr <url>] [--dry-run]` | 0 ok, 1 a PR failed this pass | One review-duty pass; logs to stderr, state in `~/.koutei/review-duty/` |
 | `prerelease.sh [--yes] [--bump patch\|minor\|major]` | 0 ok, 1 refused | Plan and notes; creates the release only with `--yes` |
 
 `wait-pr.sh` never treats "no checks reported yet" as green, and merges from outside the checkout so `gh` deletes only the remote branch and never switches your local branch.
@@ -372,6 +372,6 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 - **`wait-staging.sh` exits 2 with `missing`.** No check run on the merge commit matches `STAGING_CHECK`. Run `gh api repos/<owner>/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'` to see the actual names.
 - **`review=none` and you work alone.** Tell the agent the PR may merge on green CI alone; it passes `--no-approval`.
 - **Tag builds.** A pre-release tag starts any Jenkins job that builds tags, and any remaining GitHub workflow that triggers on `v*` tags.
-- **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.ticket-to-ship/review-duty/state.json`).
+- **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.koutei/review-duty/state.json`).
 - **Slack `not_in_channel` or `missing_scope`.** Invite the bot to the channel, and add `channels:history` (`groups:history` for private channels) and `chat:write`.
 - **Known limits.** The waiters run only while the agent session or terminal stays open; unattended monitoring needs `nohup` or a launchd job. If Jenkins batches several merges into one staging build, the deploy check lands on the newest commit, so `wait-staging.sh` on an earlier merge SHA times out: pass the newer SHA.

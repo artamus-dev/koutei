@@ -65,7 +65,7 @@ function mkCtx(t) {
   Object.assign(env, {
     PATH: FAKES + path.delimiter + (process.env.PATH ?? process.env.Path ?? ""),
     POLL_SECONDS: "0",
-    TICKET_TO_SHIP_HOME: fwd(path.join(dir, "home")),
+    KOUTEI_HOME: fwd(path.join(dir, "home")),
     FAKE_GH_STATE: fwd(path.join(dir, "gh-state.json")),
     GIT_CONFIG_GLOBAL: fwd(gitconfig),
     GIT_CONFIG_NOSYSTEM: "1",

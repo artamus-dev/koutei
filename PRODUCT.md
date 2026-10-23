@@ -12,11 +12,11 @@ Zero-dependency: one static page (vanilla HTML, CSS, JS) served by a small Node 
 
 ## Users
 
-One developer running ticket-to-ship on their own Mac. They paste tickets into Claude Code or Codex and let the agent take each one from implementation to merge and staging. The dashboard sits in a browser tab beside the agent so they can see, at a glance, where every ticket is and whether anything is waiting on them.
+One developer running koutei on their own Mac. They paste tickets into Claude Code or Codex and let the agent take each one from implementation to merge and staging. The dashboard sits in a browser tab beside the agent so they can see, at a glance, where every ticket is and whether anything is waiting on them.
 
 ## Product Purpose
 
-ticket-to-ship is a set of agent skills and bash scripts that turn a pasted ticket into a merged, staging-deployed change: worktree, implementation, Codex cross-review (OCR + CodeRabbit), evidence capture, PR written with the `pr` skill, Slack review request, gated squash-merge, staging check, and GitHub pre-releases. The dashboard shows the roadmap of stages and each ticket's position on it, with the detail behind each stage.
+koutei is a set of agent skills and bash scripts that turn a pasted ticket into a merged, staging-deployed change: worktree, implementation, Codex cross-review (OCR + CodeRabbit), evidence capture, PR written with the `pr` skill, Slack review request, gated squash-merge, staging check, and GitHub pre-releases. The dashboard shows the roadmap of stages and each ticket's position on it, with the detail behind each stage.
 
 Success: the user never has to ask the agent "where is PAY-412?" and immediately spots tickets blocked on them (media to attach, approval needed, failed check, reviewer unavailable).
 
@@ -34,7 +34,7 @@ Built around this exact pipeline. It knows the stages, gates and exit codes of t
 
 ## Capabilities and Constraints
 
-- Data source: the workflow appends JSON-line events (ticket, stage, status, detail, links) to `~/.ticket-to-ship/events/`. The dashboard reads only those; it does not call git or GitHub.
+- Data source: the workflow appends JSON-line events (ticket, stage, status, detail, links) to `~/.koutei/events/`. The dashboard reads only those; it does not call git or GitHub.
 - Stages: classify, workspace, implement, cross-review, evidence, PR, review request, merge, staging. Spikes end at PR; investigations go classify then report.
 - Script outcomes to surface: crossreview pass/fix/incomplete with P1/P2 findings, wait-pr ready/needs-work/timeout with ci, review (approved, stale, changes, none) and mergeable state, wait-staging deployed/failed/missing.
 - Read-only: the dashboard never triggers actions on PRs, merges or releases.

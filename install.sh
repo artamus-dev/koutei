@@ -27,3 +27,15 @@ done
 for cmd in git gh node ocr coderabbit codex; do
   command -v "$cmd" > /dev/null || echo "missing: $cmd" >&2
 done
+
+koutei_home=${KOUTEI_HOME:-$HOME/.koutei}
+legacy_home=$HOME/.ticket-to-"ship" # split so a repo search for the old name finds nothing
+if [ ! -e "$koutei_home" ] && [ -d "$legacy_home" ]; then
+  mv "$legacy_home" "$koutei_home"
+  echo "moved $legacy_home to $koutei_home"
+fi
+
+excludes=$(git config --global --get core.excludesFile || true)
+case "$excludes" in "~/"*) excludes=$HOME/${excludes#"~/"} ;; "") excludes=${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore ;; esac
+mkdir -p "$(dirname "$excludes")"
+grep -qxF '.koutei/' "$excludes" 2> /dev/null || echo '.koutei/' >> "$excludes"

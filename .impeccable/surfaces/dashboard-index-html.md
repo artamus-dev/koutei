@@ -7,7 +7,7 @@ related_targets: []
 
 ## Scope
 
-Local dashboard for ticket-to-ship (`dashboard/index.html`, served by `dashboard/server.mjs`). Mode: Operate. Audience: one developer glancing from a terminal-side browser tab. Job: see every ticket's stage, spot what needs them, drill into why. Read-only; data from `~/.ticket-to-ship/events/*.jsonl`.
+Local dashboard for koutei (`dashboard/index.html`, served by `dashboard/server.mjs`). Mode: Operate. Audience: one developer glancing from a terminal-side browser tab. Job: see every ticket's stage, spot what needs them, drill into why. Read-only; data from `~/.koutei/events/*.jsonl`.
 
 ## Direction contract
 

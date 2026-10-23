@@ -13,7 +13,7 @@ const portIdx = args.findIndex((a) => a === "--port" || a.startsWith("--port="))
 const portArg = portIdx < 0 ? process.env.PORT || "4477" : args[portIdx].includes("=") ? args[portIdx].split("=")[1] : args[portIdx + 1];
 const port = Number(portArg);
 if (!Number.isInteger(port) || port < 0 || port > 65535) {
-  console.error(`ticket-to-ship dashboard: invalid port "${portArg}"`);
+  console.error(`koutei dashboard: invalid port "${portArg}"`);
   process.exit(2);
 }
 const host = process.env.HOST || "127.0.0.1";
@@ -22,10 +22,10 @@ const dashDir = path.dirname(fileURLToPath(import.meta.url));
 const pageIdx = args.findIndex((a) => a === "--page" || a.startsWith("--page="));
 const page = pageIdx < 0 ? "index.html" : args[pageIdx].includes("=") ? args[pageIdx].split("=")[1] : args[pageIdx + 1];
 if (!/^[\w.-]+\.html$/.test(page) || !fs.existsSync(path.join(dashDir, page))) {
-  console.error(`ticket-to-ship dashboard: invalid page "${page}"`);
+  console.error(`koutei dashboard: invalid page "${page}"`);
   process.exit(2);
 }
-const home = process.env.TICKET_TO_SHIP_HOME || path.join(os.homedir(), ".ticket-to-ship");
+const home = process.env.KOUTEI_HOME || path.join(os.homedir(), ".koutei");
 const eventsDir = path.join(home, "events");
 if (!demo) fs.mkdirSync(eventsDir, { recursive: true });
 
@@ -104,8 +104,8 @@ const server = http.createServer((req, res) => {
 });
 
 server.on("error", (err) => {
-  if (err.code === "EADDRINUSE") console.error(`ticket-to-ship dashboard: port ${port} is already in use on ${host}. Pick another with --port N or PORT=N.`);
-  else console.error(`ticket-to-ship dashboard: ${err.message}`);
+  if (err.code === "EADDRINUSE") console.error(`koutei dashboard: port ${port} is already in use on ${host}. Pick another with --port N or PORT=N.`);
+  else console.error(`koutei dashboard: ${err.message}`);
   process.exit(1);
 });
 
@@ -124,7 +124,7 @@ if (demo) {
 
 server.listen(port, host, () => {
   const { port: actual } = server.address();
-  console.log(`ticket-to-ship dashboard: http://${host}:${actual} (${demo ? "demo data" : `events: ${eventsDir}`})${page === "index.html" ? "" : ` page: ${page}`}`);
+  console.log(`koutei dashboard: http://${host}:${actual} (${demo ? "demo data" : `events: ${eventsDir}`})${page === "index.html" ? "" : ` page: ${page}`}`);
 });
 
 function shutdown() {

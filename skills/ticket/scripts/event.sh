@@ -4,11 +4,11 @@
 #   stage:  classify workspace implement review evidence pr ask merge staging done
 #   status: start (agent working) wait (external system) needs (human) ok fail skip
 #   keys:   title type repo url pr branch link, or data=@file.json to attach a JSON object
-# Writes to ${TICKET_TO_SHIP_HOME:-~/.ticket-to-ship}/events/<ticket>.jsonl. Never fails the caller.
+# Writes to ${KOUTEI_HOME:-~/.koutei}/events/<ticket>.jsonl. Never fails the caller.
 set -uo pipefail
 
 [ $# -ge 3 ] || { echo "usage: event.sh <ticket> <stage> <status> [detail] [key=value ...]" >&2; exit 64; }
-dir=${TICKET_TO_SHIP_HOME:-$HOME/.ticket-to-ship}/events
+dir=${KOUTEI_HOME:-$HOME/.koutei}/events
 mkdir -p "$dir" || exit 0
 
 here=$(cd "$(dirname "$0")" && pwd)
