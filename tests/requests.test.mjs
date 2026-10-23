@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fold } from "../dashboard/fold.js";
+import { fold, leadTime } from "../dashboard/fold.js";
 
 const event = (second, stage, status, extra = {}) => ({
   ts: `2026-10-23T12:00:${String(second).padStart(2, "0")}Z`,
@@ -83,4 +83,15 @@ test("malformed request events do not alter workflow state or create phantom tic
 test("requests are resolved in timestamp order when events arrive out of order", () => {
   const resolution = event(3, "request", "ok", { data: { id: "question-1" } });
   assert.equal(fold([resolution, answer, working, answer])[0].needsYou, false);
+});
+
+test("request activity after completion does not extend workflow lead time", () => {
+  const completed = event(2, "done", "ok");
+  const request = event(3, "request", "needs", { data: { id: "follow-up", kind: "approval" }, detail: "Approve follow-up" });
+  const resolved = event(4, "request", "ok", { data: { id: "follow-up" } });
+  for (const events of [[working, completed, request], [working, completed, request, resolved]]) {
+    const [ticket] = fold(events);
+    assert.equal(leadTime(ticket), 2000);
+    assert.equal(ticket.updated, events.at(-1).ts);
+  }
 });

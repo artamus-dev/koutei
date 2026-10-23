@@ -127,7 +127,7 @@ export function elapsed(stage, now = Date.now()) {
 }
 
 export function leadTime(ticket, now = Date.now()) {
-  return (ticket.done ? Date.parse(ticket.updated) : now) - Date.parse(ticket.created);
+  return (ticket.done ? Date.parse(ticket.stages.done.end) : now) - Date.parse(ticket.created);
 }
 
 export function fmtDur(ms) {
