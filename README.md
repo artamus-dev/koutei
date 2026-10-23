@@ -129,6 +129,9 @@ OAuth managed only inside Codex cannot be used by the standalone handshake;
 doctor reports that connection as missing with a credential/transport fix.
 Skills are checked in each agent's skills directory, with shared `~/.agents/skills`
 also accepted for Codex. `CODEX_HOME` and `CLAUDE_CONFIG_DIR` are respected.
+`impeccable` is optional: UI tickets invoke it before interface work when available;
+otherwise the agent gives setup instructions and continues. Non-UI tickets never
+invoke it. Classification events and PR bodies record the UI decision and reason.
 
 ### Start from a ticket
 

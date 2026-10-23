@@ -28,9 +28,9 @@ Acceptance criteria:
 
 What happens:
 
-1. **Classify**: feature, user-visible. The agent restates the three criteria as a checklist.
+1. **Classify**: feature. `UI work: yes — adds a Pending chip, transfer detail screen and empty-state copy`. The agent restates the three criteria as a checklist and records that detail in `classify ok`, with `data={"ui":true,"uiReason":"Adds a Pending chip, transfer detail screen and empty-state copy"}`. The dashboard shows the classification detail.
 2. **Workspace**: `git worktree add ../app-PAY-412 -b feat/PAY-412-pending-transfers origin/master`.
-3. **Implement**: tests first for the sorting and the empty state (`tdd` skill), then the UI. Typecheck and focused tests along the way, the full suite at the end. Commits such as `feat(dashboard): show pending transfers first`.
+3. **Implement**: invoke `impeccable` before building the interface; tests first for the sorting and the empty state (`tdd` skill), then the UI. If impeccable is unavailable, tell the user to run `bash <kit>/install.sh` and install the external skill if still missing, record the fallback, and continue without it. Typecheck and focused tests along the way, the full suite at the end. Commits such as `feat(dashboard): show pending transfers first`.
 4. **Cross-review**: `crossreview.sh master`. Round 1 returns:
 
    ```json
@@ -47,7 +47,11 @@ What happens:
    Ticket: PAY-412 https://jira.example.com/browse/PAY-412
    Media: required
    Cross-review: pass after 2 rounds, 1 P2 fixed
+   UI work: yes — adds a Pending chip, transfer detail screen and empty-state copy
+   UI guidance: impeccable guided the UI
    ```
+
+   For the unavailable-skill fallback, use `UI guidance: impeccable unavailable; continued without it` instead.
 
 7. **Stops for you**: "Attach `.git/worktrees/app-PAY-412/evidence/pending-1.png`, `pending-2.mp4` and `empty.png` to PR #418, then say 'attached'." You drag them in and reply.
 8. **Ready + Slack**: `gh pr ready`, then posts to `#code-review`:
@@ -78,6 +82,7 @@ Limit to 10 requests/minute per API key, return 429 with Retry-After.
 
 Same flow as above, with these differences:
 
+- Classification: `UI work: no — changes API rate limits and response headers only`. Record it as the `classify ok` detail with `data={"ui":false,"uiReason":"Changes API rate limits and response headers only"}`. Never invoke impeccable; implementation follows the existing backend flow. The PR repeats the UI decision and reason without a UI guidance line.
 - Evidence is test output, not screenshots: the new integration test's run showing 10 accepted, the 11th rejected with `429` and a `Retry-After` header. The PR says `Media: not required`, so it is marked ready straight away with no stop for attachments.
 - The Merge Danger section calls out blast radius `api-consumers`: clients that exceed the limit start receiving 429s.
 - Services such as Redis come from the repo's `docker compose` file during tests and are stopped afterwards.

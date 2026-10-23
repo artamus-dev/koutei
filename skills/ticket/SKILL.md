@@ -47,6 +47,12 @@ Pick one work type: a `feature:`, `bug:`, `spike:` or `investigate:` prefix from
 
 Restate the acceptance criteria as a checklist, and whether the change is user-visible (UI) or not. If missing acceptance criteria would change the work, ask one question; otherwise state your interpretation and continue.
 
+Classify UI work independently of work type: `UI work: yes|no — <one-line reason drawn from the ticket>`. Screens, components, layout, user-facing copy and styling count as UI work; backend or workflow changes without interface changes do not. Record `classify ok` with that statement as the detail (shown in the dashboard), plus `data` containing a boolean `ui` and string `uiReason`. Preserve this decision on resume; reclassify if the ticket scope changes.
+
+```sh
+<skill>/scripts/event.sh PAY-412 classify ok "UI work: yes — adds a Pending chip and transfer detail screen" 'data={"ui":true,"uiReason":"Adds a Pending chip and transfer detail screen"}'
+```
+
 ### Choose stages once per ticket
 
 After classification, before workspace setup, run:
@@ -83,6 +89,8 @@ git worktree add ../<repo>-<id> -b <branch> origin/<base>
 Work inside the new worktree from here on. Read its AGENTS.md / CLAUDE.md / README / Makefile / package.json for build, test and run commands. If services are needed, start them with `docker compose up -d --wait` and stop them when done.
 
 ## 2. Implement
+
+For classified UI work only, invoke the `impeccable` skill before building or changing the interface and follow its guidance alongside the work-type steps below. If unavailable, tell the user: `impeccable is unavailable; run bash <kit>/install.sh and install the external impeccable skill if it is still missing.` Continue implementation without it and record the fallback in the implement event detail. For non-UI work, never invoke impeccable; follow the existing implementation flow.
 
 - **feature**: use the `tdd` skill at sensible seams when available. Run typecheck and focused tests while working, the full suite at the end.
 - **bug**: reproduce first. Write a test that fails for the reported reason, find the root cause (grep every caller of the function you change), fix it there, and keep that test. The failing-then-passing run is the PR evidence.
@@ -137,7 +145,10 @@ Push the branch. Write the body with the first that exists: the `pr` skill (Summ
 Ticket: <id + link>
 Media: required | not required | skipped by user
 Cross-review: <verdict, rounds, findings fixed>
+UI work: yes | no — <classification reason>
 ```
+
+For UI work, also include `UI guidance: impeccable guided the UI` when invoked, or `UI guidance: impeccable unavailable; continued without it` for the fallback. Keep these lines even when using an external PR skill or repository template. Non-UI PRs need no UI guidance line.
 
 ```sh
 gh pr create --draft --base <base> --title "<conventional title>" --body-file <file>
