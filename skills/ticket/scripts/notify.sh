@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Headless fallback notifier for runs where the agent has no Slack tool.
+# Headless fallback notifier for runs where the agent has no Slack/Teams connector tool.
 # Usage: notify.sh "<message>"
-# Posts to $SLACK_WEBHOOK_URL when set, otherwise shows a macOS notification, otherwise prints.
+# Posts through chat.mjs (CHAT_PROVIDER, or the first configured of Slack bot, Slack webhook, Teams webhook),
+# otherwise shows a macOS notification, otherwise only prints.
 set -euo pipefail
 
+here=$(cd "$(dirname "$0")" && pwd)
 msg=${1:?usage: notify.sh "<message>"}
-if [ -n "${SLACK_WEBHOOK_URL:-}" ]; then
-  node -e 'process.stdout.write(JSON.stringify({text: process.argv[1]}))' "$msg" \
-    | curl -fsS -X POST -H 'Content-Type: application/json' --data-binary @- "$SLACK_WEBHOOK_URL" > /dev/null
-elif command -v osascript > /dev/null; then
+rc=0
+node "$here/chat.mjs" notify "$msg" || rc=$?
+if [ "$rc" != 0 ] && command -v osascript > /dev/null; then
   osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "ticket-to-ship"' -e 'end run' "$msg"
 fi
-echo "$msg"
+[ "${CHAT_PROVIDER:-}" = stdout ] || echo "$msg"

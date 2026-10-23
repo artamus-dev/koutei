@@ -8,6 +8,7 @@ Each example shows what you paste, what the agent does, where it stops for you, 
 - [Spike](#spike)
 - [Investigation](#investigation)
 - [Pre-release](#pre-release)
+- [Review duty (someone else's PR)](#review-duty-someone-elses-pr)
 - [Resuming and steering](#resuming-and-steering)
 
 ## Feature (UI)
@@ -188,6 +189,45 @@ tag:      v0.12.0-rc.1 (minor)
 It asks "Create v0.12.0-rc.1?". After your yes it runs `prerelease.sh --yes` and posts the release URL to Slack. A second run before the stable release produces `v0.12.0-rc.2`. Override the bump with `/prerelease --bump patch`.
 
 It refuses when the default branch head has failed checks, or when nothing was merged since the last stable tag.
+
+## Review duty (someone else's PR)
+
+Alice opens `acme/app#431` and asks you for a review on GitHub, and also posts in `#code-review`:
+
+```text
+Review please: fix(totals): round refunds per line  https://github.com/acme/app/pull/431 · PAY-430
+```
+
+On its next pass (launchd, every 5 minutes) review duty finds the request, reviews the head commit read-only, and finds one P2 and one P3. The PR is 38 lines in 2 files and CI is green, but the P2 blocks auto-approval. GitHub gets a COMMENT review:
+
+```markdown
+> [!NOTE]
+> **AI-generated review.** Posted automatically on behalf of @you by an LLM (`gpt-6-luna`, with OpenCodeReview and CodeRabbit). It can be wrong.
+> This is not an approval. @you gives the final approval.
+
+**Reviewed commit:** `4e1c2d9` · **CI:** green · **Findings:** P1 0 · P2 1 · P3 1
+
+| # | Severity | Location | Issue |
+|---|---|---|---|
+| 1 | P2 | `src/refunds.ts:57` | Rounds each line but the order total still sums unrounded amounts |
+| 2 | P3 | `src/refunds.test.ts:12` | No test for a zero-amount line |
+```
+
+The Slack thread under Alice's message gets:
+
+```text
+[AI review] fix(totals): round refunds per line (#431) by alice · commit 4e1c2d9
+Automated review by an LLM (gpt-6-luna, with OpenCodeReview and CodeRabbit) on behalf of @you. Not a human review; it can be wrong.
+Status: CI green · P1 0 · P2 1 · P3 1
+Not approved. Final approval: please check with @you. Auto-approval blocked by: 1 P1/P2 finding(s).
+What to look at, by priority:
+1. P2 src/refunds.ts:57 Rounds each line but the order total still sums unrounded amounts
+2. P3 src/refunds.test.ts:12 No test for a zero-amount line
+```
+
+You read the two items, check the P2 yourself, and approve or request changes. A one-line typo fix with green CI and no findings would instead get "Approved automatically" in both places.
+
+Try it without posting anything: `node skills/review-duty/scripts/review-duty.mjs --pr https://github.com/acme/app/pull/431 --dry-run`.
 
 ## Resuming and steering
 

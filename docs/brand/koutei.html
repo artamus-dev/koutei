@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>koutei — brand board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@500;700;900&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=block" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #0a101d;
+    --kinari: #eee7d7;
+    --wall: #e2d9c5;
+    --ai: #12223a;
+    --kon: #1a3354;
+    --ochre: #d49a3a;
+    --d1: #b7d3df; --d2: #97bbd0; --d3: #78a1c0; --d4: #5a87af; --d5: #436f9c;
+    --d6: #305885; --d7: #23446c; --d8: #1a3354; --d9: #12223a;
+    --serif: "Zen Old Mincho", serif;
+    --sans: "Zen Kaku Gothic New", sans-serif;
+    --mono: "IBM Plex Mono", monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1200px; }
+  body {
+    background: var(--canvas);
+    padding: 48px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 16px;
+    font-family: var(--sans);
+    color: var(--ai);
+  }
+  .p { position: relative; border-radius: 6px; overflow: hidden; padding: 28px 32px 52px; }
+  .kinari { background: var(--kinari); }
+  .wall { background: var(--wall); }
+  .ai { background: var(--ai); color: var(--kinari); }
+  .kon { background: var(--kon); color: var(--kinari); }
+  .ochre { background: var(--ochre); }
+  .foot {
+    position: absolute; left: 32px; right: 32px; bottom: 20px;
+    display: flex; justify-content: space-between;
+    font-size: 12px; letter-spacing: .14em; opacity: .62;
+  }
+  .foot b { font-family: var(--serif); font-weight: 500; letter-spacing: .1em; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .mono-k { --d1: var(--kinari); --d2: var(--kinari); --d3: var(--kinari); --d4: var(--kinari); --d5: var(--kinari); --d6: var(--kinari); --d7: var(--kinari); --d8: var(--kinari); --d9: var(--kinari); }
+  .mono-a { --d1: var(--ai); --d2: var(--ai); --d3: var(--ai); --d4: var(--ai); --d5: var(--ai); --d6: var(--ai); --d7: var(--ai); --d8: var(--ai); --d9: var(--ai); }
+
+  /* 1 cover */
+  .word { font-family: var(--sans); font-weight: 500; font-size: 60px; letter-spacing: .06em; line-height: 1; margin-top: 20px; }
+  .sub { margin-top: 14px; font-size: 15px; letter-spacing: .12em; opacity: .72; }
+  .sub span { font-family: var(--serif); font-weight: 700; letter-spacing: .2em; }
+
+  /* 2 construction */
+  .build svg { width: 100%; height: 100%; display: block; }
+  .build text { font-family: var(--sans); font-size: 4.6px; letter-spacing: .08em; fill: var(--kinari); }
+  .build .n { font-family: var(--mono); fill: var(--ochre); font-size: 4.2px; }
+
+  /* 3 digital */
+  .win { background: var(--kinari); border-radius: 10px; box-shadow: 0 14px 32px rgba(40, 24, 0, .28); overflow: hidden; height: 100%; }
+  .bar { height: 36px; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #ddd3bd; }
+  .bar i { width: 10px; height: 10px; border-radius: 50%; background: #bfb398; }
+  .url { margin-left: 12px; flex: 1; height: 22px; border-radius: 11px; background: var(--kinari); font: 12px var(--mono); display: flex; align-items: center; padding: 0 12px; color: var(--d6); }
+  .app { padding: 18px 22px; }
+  .apphead { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 18px; letter-spacing: .05em; }
+  .row { margin-top: 16px; display: flex; align-items: baseline; gap: 14px; }
+  .row .id { font: 500 14px var(--mono); }
+  .row .t { font-size: 15px; }
+  .dips { margin-top: 14px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  .dips i { height: 18px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(18, 34, 58, .25); }
+  .dipnote { margin-top: 10px; font-size: 13px; color: var(--d6); }
+
+  /* 4 voice */
+  .voice { display: flex; justify-content: space-between; }
+  .voice h2 { font-family: var(--serif); font-weight: 700; font-size: 66px; line-height: 1.1; letter-spacing: -.01em; align-self: center; }
+  .voice h2 em { font-style: normal; color: var(--ochre); }
+  .voice .v { writing-mode: vertical-rl; font-family: var(--serif); font-weight: 500; font-size: 24px; letter-spacing: .32em; color: var(--ochre); }
+
+  /* 5 color */
+  .ramp { display: grid; grid-template-columns: repeat(9, 1fr); height: 196px; border-radius: 4px; overflow: hidden; }
+  .ramp div { writing-mode: vertical-rl; font-size: 13px; letter-spacing: .08em; padding: 12px 0; display: flex; align-items: center; color: var(--kinari); }
+  .ramp div:nth-child(-n+3) { color: var(--ai); }
+  .core { display: flex; gap: 14px; margin-top: 16px; font-size: 12px; letter-spacing: .05em; }
+  .core div { display: flex; align-items: center; gap: 8px; }
+  .core i { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(18, 34, 58, .2); }
+  .core b { font-family: var(--serif); font-weight: 700; font-size: 15px; }
+  .core code { font: 11px var(--mono); opacity: .7; }
+
+  /* 6 type */
+  .type { display: grid; grid-template-columns: auto 1fr; column-gap: 28px; align-items: end; height: 100%; }
+  .type .big { font-family: var(--serif); font-weight: 900; font-size: 150px; line-height: .9; }
+  .type .aa { font-family: var(--sans); font-weight: 500; font-size: 64px; line-height: 1; letter-spacing: .04em; }
+  .type ul { list-style: none; padding: 0; grid-column: 1 / -1; margin-top: 22px; display: flex; gap: 26px; font-size: 13px; letter-spacing: .04em; opacity: .85; }
+  .type li span { display: block; font-size: 11px; opacity: .65; margin-top: 2px; }
+
+  /* 7 noren */
+  .door { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; }
+  .rod { width: 360px; height: 10px; border-radius: 5px; background: #6b4a33; box-shadow: 0 3px 6px rgba(40, 24, 0, .3); position: relative; z-index: 1; }
+  .noren { position: relative; width: 320px; height: 210px; display: flex; gap: 4px; margin-top: -3px; filter: drop-shadow(0 14px 18px rgba(18, 34, 58, .3)); }
+  .noren div { flex: 1; background: var(--ai); }
+  .noren svg { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); }
+  .noren .split { position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; transform: translateX(-50%); background: var(--wall); }
+
+  /* 8 image */
+  .img { padding: 0; }
+  .img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .img .foot { color: var(--kinari); opacity: .92; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+
+  /* 9 icons */
+  .icons { display: flex; align-items: flex-end; justify-content: center; gap: 30px; height: 100%; padding-bottom: 10px; }
+  .icons figure { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; }
+  .icons .tile { display: grid; place-items: center; box-shadow: 0 10px 22px rgba(0, 0, 0, .35); }
+  .icons figcaption { font-size: 11px; letter-spacing: .1em; opacity: .7; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 120 120">
+      <rect x="28" y="12" width="64" height="10" rx="1" style="fill: var(--d1)"/>
+      <rect x="54" y="26" width="12" height="7" rx="1" style="fill: var(--d2)"/>
+      <rect x="54" y="36" width="12" height="7" rx="1" style="fill: var(--d3)"/>
+      <rect x="54" y="46" width="12" height="7" rx="1" style="fill: var(--d4)"/>
+      <rect x="54" y="56" width="12" height="7" rx="1" style="fill: var(--d5)"/>
+      <rect x="54" y="66" width="12" height="7" rx="1" style="fill: var(--d6)"/>
+      <rect x="54" y="76" width="12" height="7" rx="1" style="fill: var(--d7)"/>
+      <rect x="54" y="86" width="12" height="7" rx="1" style="fill: var(--d8)"/>
+      <rect x="14" y="97" width="92" height="11" rx="1" style="fill: var(--d9)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<section class="p kinari center">
+  <svg width="160" height="160"><use href="#mark"/></svg>
+  <div class="word">koutei</div>
+  <div class="sub"><span>工程</span> &nbsp;the steps of the work</div>
+  <div class="foot"><span>mark</span><b>工程</b></div>
+</section>
+
+<section class="p ai build">
+  <svg viewBox="-34 4 188 112" preserveAspectRatio="xMidYMid meet">
+    <g stroke="#d49a3a" stroke-width=".35" stroke-dasharray="1.4 1.4">
+      <line x1="60" y1="5" x2="60" y2="115"/>
+    </g>
+    <g class="mono-k" fill="none" stroke="#eee7d7" stroke-width=".5">
+      <rect x="28" y="12" width="64" height="10" rx="1"/>
+      <rect x="54" y="26" width="12" height="7" rx="1"/>
+      <rect x="54" y="36" width="12" height="7" rx="1"/>
+      <rect x="54" y="46" width="12" height="7" rx="1"/>
+      <rect x="54" y="56" width="12" height="7" rx="1"/>
+      <rect x="54" y="66" width="12" height="7" rx="1"/>
+      <rect x="54" y="76" width="12" height="7" rx="1"/>
+      <rect x="54" y="86" width="12" height="7" rx="1"/>
+      <rect x="14" y="97" width="92" height="11" rx="1"/>
+    </g>
+    <text x="96" y="18.6">classify · ticket in</text>
+    <text x="70" y="31.4">workspace</text>
+    <text x="70" y="41.4">implement</text>
+    <text x="70" y="51.4">cross-review</text>
+    <text x="70" y="61.4">evidence</text>
+    <text x="70" y="71.4">PR</text>
+    <text x="70" y="81.4">review request</text>
+    <text x="70" y="91.4">merge</text>
+    <text x="110" y="104.4">staging · ship</text>
+    <text class="n" x="24" y="18.6" text-anchor="end">1</text>
+    <text class="n" x="50" y="31.4" text-anchor="end">2</text>
+    <text class="n" x="50" y="41.4" text-anchor="end">3</text>
+    <text class="n" x="50" y="51.4" text-anchor="end">4</text>
+    <text class="n" x="50" y="61.4" text-anchor="end">5</text>
+    <text class="n" x="50" y="71.4" text-anchor="end">6</text>
+    <text class="n" x="50" y="81.4" text-anchor="end">7</text>
+    <text class="n" x="50" y="91.4" text-anchor="end">8</text>
+    <text class="n" x="10" y="104.4" text-anchor="end">9</text>
+  </svg>
+  <div class="foot"><span>construction · one bar per stage</span><b>工</b></div>
+</section>
+
+<section class="p ochre">
+  <div class="win">
+    <div class="bar"><i></i><i></i><i></i><div class="url">127.0.0.1:4477</div></div>
+    <div class="app">
+      <div class="apphead"><svg width="26" height="26"><use href="#mark"/></svg>koutei</div>
+      <div class="row"><span class="id">PAY-412</span><span class="t">Retry the card on a 402</span></div>
+      <div class="dips">
+        <i style="background:var(--d1)"></i><i style="background:var(--d2)"></i><i style="background:var(--d3)"></i><i style="background:var(--d4)"></i><i style="background:var(--d5)"></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="dipnote">evidence · step 5 of 9</div>
+      <div class="row"><span class="id">PAY-418</span><span class="t">Export receipts as CSV</span></div>
+      <div class="dips">
+        <i style="background:var(--d1)"></i><i style="background:var(--d2)"></i><i style="background:var(--d3)"></i><i style="background:var(--d4)"></i><i style="background:var(--d5)"></i><i style="background:var(--d6)"></i><i style="background:var(--d7)"></i><i style="background:var(--ochre)"></i><i></i>
+      </div>
+      <div class="dipnote">merge · needs your approval</div>
+    </div>
+  </div>
+  <div class="foot"><span>in use</span><b>工程</b></div>
+</section>
+
+<section class="p ai voice">
+  <h2>Nine steps.<br><em>One motion.</em></h2>
+  <div class="v">一工程ずつ</div>
+  <div class="foot"><span>voice</span><b>工程</b></div>
+</section>
+
+<section class="p kinari">
+  <div class="ramp">
+    <div style="background:var(--d1)">classify</div><div style="background:var(--d2)">workspace</div><div style="background:var(--d3)">implement</div>
+    <div style="background:var(--d4)">cross-review</div><div style="background:var(--d5)">evidence</div><div style="background:var(--d6)">PR</div>
+    <div style="background:var(--d7)">review</div><div style="background:var(--d8)">merge</div><div style="background:var(--d9)">staging</div>
+  </div>
+  <div class="core">
+    <div><i style="background:#eee7d7"></i><span><b>生成</b> kinari<br><code>#EEE7D7</code></span></div>
+    <div><i style="background:#12223a"></i><span><b>藍</b> ai<br><code>#12223A</code></span></div>
+    <div><i style="background:#d49a3a"></i><span><b>黄土</b> oudo<br><code>#D49A3A</code></span></div>
+  </div>
+  <div class="foot"><span>color · one dip per stage</span><b>色</b></div>
+</section>
+
+<section class="p kon">
+  <div class="type">
+    <span class="big">工程</span>
+    <span class="aa">Aa<br>Kk</span>
+    <ul>
+      <li>Zen Old Mincho<span>display, kanji</span></li>
+      <li>Zen Kaku Gothic New<span>wordmark, text</span></li>
+      <li>IBM Plex Mono<span>ticket ids, commands</span></li>
+    </ul>
+  </div>
+  <div class="foot"><span>type</span><b>書</b></div>
+</section>
+
+<section class="p wall">
+  <div class="door">
+    <div class="rod"></div>
+    <div class="noren">
+      <div></div><div></div>
+      <svg class="mono-k" width="150" height="150"><use href="#mark"/></svg>
+      <span class="split"></span>
+    </div>
+  </div>
+  <div class="foot"><span>object · noren</span><b>暖簾</b></div>
+</section>
+
+<section class="p img">
+  <img src="koutei-indigo.png" alt="">
+  <div class="foot"><span>藍染 aizome · deeper with every dip</span><b>景</b></div>
+</section>
+
+<section class="p ai">
+  <div class="icons">
+    <figure><div class="tile" style="width:112px;height:112px;border-radius:26px;background:var(--kinari)"><svg width="84" height="84"><use href="#mark"/></svg></div><figcaption>app</figcaption></figure>
+    <figure><div class="tile mono-k" style="width:76px;height:76px;border-radius:18px;background:var(--kon)"><svg width="56" height="56"><use href="#mark"/></svg></div><figcaption>dark</figcaption></figure>
+    <figure><div class="tile mono-a" style="width:52px;height:52px;border-radius:12px;background:var(--ochre)"><svg width="38" height="38"><use href="#mark"/></svg></div><figcaption>needs you</figcaption></figure>
+    <figure><div class="tile mono-k" style="width:28px;height:28px;border-radius:6px;background:#305885"><svg width="22" height="22"><use href="#mark"/></svg></div><figcaption>favicon</figcaption></figure>
+  </div>
+  <div class="foot"><span>icons</span><b>印</b></div>
+</section>
+</body>
+</html>

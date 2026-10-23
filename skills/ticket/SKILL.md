@@ -3,7 +3,7 @@ name: ticket
 description: Take a Jira ticket (key, URL or pasted text) from implementation through Codex cross-review, evidence, PR, Slack review request, gated squash-merge and staging notice. Handles features, bugfixes, spikes and investigations. Use when the user pastes a ticket, or says "/ticket", "work this ticket", "ship this ticket".
 ---
 
-Scripts live in this skill's `scripts/` directory; call them by absolute path. They need `git`, `gh`, `node`, `ocr`, `coderabbit` and `codex`, and work in any harness. Follow your global session rules (worktree locks, handoffs, commit attribution) alongside these steps.
+Scripts live in this skill's `scripts/` directory; call them by absolute path. They need `git`, `gh`, `node`, `ocr` and `codex`; `coderabbit` is needed when its review is enabled. They work in any harness. Follow your global session rules (worktree locks, handoffs, commit attribution) alongside these steps.
 
 ## Dashboard events
 
@@ -60,10 +60,10 @@ Commit with conventional messages. Stage files by name.
 ## 3. Cross-review (feature, bug)
 
 ```sh
-TICKET=<id> <skill>/scripts/crossreview.sh <base>
+TICKET=<id> SKIP_CODERABBIT=1 <skill>/scripts/crossreview.sh <base>
 ```
 
-It runs OCR file selection and rules plus a CodeRabbit review on the host, then has Codex review `merge-base..HEAD` read-only and return P1/P2 findings as JSON (artifacts in `<git-dir>/crossreview/`).
+For now, skip CodeRabbit with `SKIP_CODERABBIT=1`. OCR still selects files and rules on the host, then Codex reviews `merge-base..HEAD` read-only and returns P1/P2 findings as JSON (artifacts in `<git-dir>/crossreview/`). Record `CodeRabbit: skipped` in the PR's cross-review summary. Omit the flag to restore CodeRabbit review.
 
 - exit 0: pass, continue.
 - exit 1: fix each valid finding, rerun affected tests, commit, rerun. At most 3 rounds, then report remaining findings to the user and stop.
@@ -83,7 +83,7 @@ Open every image you capture and check that it actually shows the criterion.
 
 ## 5. Pull request
 
-Push the branch. Write the body with the `pr` skill template (Summary, Evidence, Merge Danger), then add:
+Push the branch. Write the body with the first that exists: the `pr` skill (Summary, Evidence, Merge Danger; keep any sections the repo's own template requires), the repo's `.github/pull_request_template.md`, or this skill's `templates/pull_request_template.md`. Always include:
 
 ```
 Ticket: <id + link>
@@ -101,7 +101,13 @@ gh pr create --draft --base <base> --title "<conventional title>" --body-file <f
 
 ## 6. Ask for review
 
-Post to the review channel (default `#code-review`; override with `$REVIEW_SLACK_CHANNEL` or a `Review channel:` line in the repo's AGENTS.md) using the Slack connector's send-message tool:
+Post to the review channel (default `#code-review`; override with `$REVIEW_SLACK_CHANNEL` or a `Review channel:` line in the repo's AGENTS.md). Use the first chat route that works:
+
+1. A chat connector tool in this harness: the Slack connector in Claude (claude.ai connector or the Slack MCP plugin), the Slack app in Codex (`apps` connectors), or a Microsoft Teams connector/MCP when `CHAT_PROVIDER=teams`. Look for a send-message tool; do not assume one exists.
+2. `<skill>/scripts/chat.mjs notify "<text>"`, which posts through `CHAT_PROVIDER` (`slack` bot token, `slack-webhook` or `teams` Workflows webhook).
+3. `<skill>/scripts/notify.sh "<text>"` (chat.mjs, then a desktop notification, then stdout).
+
+Message:
 
 ```
 Review please: <PR title>
@@ -109,7 +115,7 @@ Review please: <PR title>
 <two-line summary> · Media: <required|not required> · Merge danger: <door>/<blast radius>
 ```
 
-If no Slack tool is available, run `scripts/notify.sh "<same text>"` (webhook or desktop notification) and tell the user the Slack connector is not connected.
+If you fell back to step 2 or 3, tell the user the chat connector is not connected. Thread replies and channel search need step 1 or `CHAT_PROVIDER=slack`; webhooks (Slack or Teams) can only post.
 
 ## 7. Monitor and merge (feature, bug)
 
@@ -130,7 +136,7 @@ Run it as a background command when the harness supports that, otherwise in a se
 TICKET=<id> <skill>/scripts/wait-staging.sh <merge-sha> --timeout 90
 ```
 
-It waits for the check run matching `$STAGING_CHECK` (default `staging|deploy`) on the merge commit. On exit 0, tell the user through Slack (or `notify.sh`): `Ready to test in staging: <PR title> <details url>`. On exit 1, send the failure and the Jenkins link. On exit 2, report that no deploy check appeared and which name was expected.
+It waits for the check run matching `$STAGING_CHECK` (default `staging|deploy`) on the merge commit. On exit 0, tell the user through the same chat route as step 6: `Ready to test in staging: <PR title> <details url>`. On exit 1, send the failure and the Jenkins link. On exit 2, report that no deploy check appeared and which name was expected.
 
 Then clean up, only after `gh pr view <url> --json state --jq .state` prints `MERGED`: `git worktree remove ../<repo>-<id>` and `git branch -D <branch>` (squash merges leave the branch's commits unmerged, so `-d` refuses).
 

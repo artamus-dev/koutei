@@ -362,6 +362,7 @@ tbody tr.selected { background: rgb(28 30 32 / .09); }
   .brand { order: 1; }
   .live { order: 2; }
   .view-tabs { order: 3; margin-left: auto; }
+  .bell { order: 3; }
   .search { order: 4; flex: 1 1 200px; }
   .badge { order: 5; margin-left: 0; }
   .filters { order: 6; flex: 1 0 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-color: #7d868d transparent; }
@@ -425,6 +426,9 @@ tbody tr.selected { background: rgb(28 30 32 / .09); }
   <div class="seg view-tabs" role="tablist" aria-label="View">
     <button type="button" role="tab" id="tab-rail" aria-selected="true" aria-controls="panel-rail" data-view="rail">Rail</button>
     <button type="button" role="tab" id="tab-list" aria-selected="false" aria-controls="panel-list" data-view="list" tabindex="-1">List</button>
+  </div>
+  <div class="seg bell">
+    <button type="button" id="bell" aria-pressed="false" title="Play a kitchen bell when a ticket changes stage or status">Bell off</button>
   </div>
 </header>
 

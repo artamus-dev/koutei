@@ -166,8 +166,55 @@ async function load() {
   }
 }
 
+/* Bell: synthesized with Web Audio, no audio files */
+const bell = { on: localStorage.getItem("tts.bell") === "on", ctx: null, last: 0, seen: new Map() };
+
+// Sound is optional: a blocked or missing AudioContext must never break rendering.
+function ding() {
+  try {
+    playDing();
+  } catch {}
+}
+
+function playDing() {
+  bell.ctx ??= new AudioContext();
+  const ctx = bell.ctx;
+  ctx.resume().catch(() => {});
+  const t = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.value = 0.25;
+  master.connect(ctx.destination);
+  for (const [ratio, peak, decay] of [[1, 1, 1.5], [2.76, 0.4, 1], [5.4, 0.2, 0.6]]) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.frequency.value = 1568 * ratio;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    osc.connect(g).connect(master);
+    osc.start(t);
+    osc.stop(t + decay + 0.05);
+  }
+}
+
+// The first load only seeds; reloads after a reconnect ding for anything that moved while offline.
+function dingOnChange(next) {
+  const moved = state.loaded && next.some((t) => bell.seen.get(t.id) !== `${t.stage}:${t.status}`);
+  bell.seen = new Map(next.map((t) => [t.id, `${t.stage}:${t.status}`]));
+  if (!moved || !bell.on || Date.now() - bell.last < 1500) return;
+  bell.last = Date.now();
+  ding();
+}
+
+function paintBell() {
+  const b = $("#bell");
+  b.setAttribute("aria-pressed", String(bell.on));
+  b.textContent = bell.on ? "Bell on" : "Bell off";
+}
+
 function ingest(events) {
   const next = fold(events);
+  dingOnChange(next);
   const prev = state.byId;
   const moved = new Map();
   const changed = new Set();
@@ -701,6 +748,13 @@ function wire() {
   $("#f-repo").addEventListener("change", (e) => { state.repo = e.target.value; render(); });
   $("#station-chip").addEventListener("click", () => { state.station = ""; render(); });
   $("#retry").addEventListener("click", load);
+  $("#bell").addEventListener("click", () => {
+    bell.on = !bell.on;
+    localStorage.setItem("tts.bell", bell.on ? "on" : "off");
+    if (bell.on) ding();
+    paintBell();
+  });
+  paintBell();
   for (const b of document.querySelectorAll("[data-status]")) b.addEventListener("click", () => { state.status = b.dataset.status; render(); });
 
   const tabs = [...document.querySelectorAll("[data-view]")];

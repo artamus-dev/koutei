@@ -59,7 +59,7 @@ function mkCtx(t) {
   fs.writeFileSync(gitconfig, '[user]\n\tname = E2E\n\temail = e2e@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n[protocol "file"]\n\tallow = always\n');
   const env = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (/^(path|node_test_context|jira_.*|slack_webhook_url|ticket|staging_check|poll_seconds|review_slack_channel|host|port)$/i.test(k)) continue;
+    if (/^(path|node_test_context|jira_.*|slack_.*|teams_.*|chat_provider|review_.*|auto_approve|trivial_.*|sensitive_paths|tts_gh|crossreview_p3|ticket|staging_check|poll_seconds|review_slack_channel|host|port)$/i.test(k)) continue;
     env[k] = v;
   }
   Object.assign(env, {
@@ -141,6 +141,34 @@ const jira = (args, env = {}, input) =>
     encoding: "utf8",
     input,
   });
+
+
+T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) => {
+  const ctx = mkCtx(t);
+  const bin = path.join(ctx.dir, "review-bin");
+  fs.mkdirSync(bin);
+  function fake(name, body) {
+    const file = path.join(bin, name);
+    fs.writeFileSync(file, "#!/usr/bin/env bash\n" + body + "\n", { mode: 0o755 });
+  }
+  fake("git", 'case "$1 $2" in "rev-parse --show-toplevel") echo "$REVIEW_ROOT";; "rev-parse --absolute-git-dir") echo "$REVIEW_ROOT/meta";; "merge-base "*) echo abc;; "diff --name-only") echo changed.js;; esac');
+  fake("ocr", 'echo ocr >> "$REVIEW_ROOT/calls"; echo \'{"reviewable_files":[]}\'');
+  fake("coderabbit", 'echo coderabbit >> "$REVIEW_ROOT/calls"; exit 1');
+  fake("codex", 'echo codex >> "$REVIEW_ROOT/calls"; while [ "$#" -gt 0 ]; do if [ "$1" = -o ]; then shift; out=$1; fi; shift; done; cat > "$REVIEW_ROOT/prompt"; [ "${FAIL_CODEX:-0}" = 1 ] && exit 1; echo \'{"verdict":"pass","findings":[],"notes":""}\' > "$out"');
+  const script = fwd(path.join(ROOT, "skills/ticket/scripts/crossreview.sh"));
+  const bashEnv = path.join(ctx.dir, "bash-env");
+  fs.writeFileSync(bashEnv, 'export PATH="$(cd "$REVIEW_BIN" && pwd):$PATH"\n');
+  const env = { BASH_ENV: fwd(bashEnv), REVIEW_BIN: fwd(bin), REVIEW_ROOT: fwd(ctx.dir), SKIP_CODERABBIT: "1" };
+  fs.mkdirSync(path.join(ctx.dir, "meta/crossreview"), { recursive: true });
+  fs.writeFileSync(path.join(ctx.dir, "meta/crossreview/coderabbit-findings.jsonl"), "stale findings");
+  const skipped = sh(ctx, script, ["main"], { env });
+  assert.equal(skipped.code, 0, skipped.stderr);
+  assert.match(skipped.stderr, /CodeRabbit skipped/);
+  assert.deepEqual(fs.readFileSync(path.join(ctx.dir, "calls"), "utf8").trim().split(/\r?\n/), ["ocr", "ocr", "codex"]);
+  assert.equal(fs.readFileSync(path.join(ctx.dir, "meta/crossreview/coderabbit-findings.jsonl"), "utf8"), "");
+  assert.equal(sh(ctx, script, ["main"], { env: { ...env, FAIL_CODEX: "1" } }).code, 2, "Codex failure still blocks");
+  assert.equal(sh(ctx, script, ["main"], { env: { ...env, SKIP_CODERABBIT: "0" } }).code, 2, "CodeRabbit failure blocks when enabled");
+});
 
 const last = (r) => r.lines[r.lines.length - 1];
 const statuses = (events, stage) => events.filter((e) => e.stage === stage).map((e) => e.status);
@@ -671,15 +699,67 @@ T("notify shows a desktop notification and echoes the message when there is no w
   assert.match(fs.readFileSync(`${s.out}.osa`, "utf8"), /Ready to test in staging/);
 });
 
-T("notify posts JSON to the Slack webhook when configured", (t) => {
+// Chat endpoints (Slack Web API + webhooks) served in-process; scripts must be spawned async to reach it.
+async function fakeChat(t, { history = [] } = {}) {
+  const port = await freePort();
+  const seen = [];
+  const srv = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => {
+      const u = new URL(req.url, "http://x");
+      seen.push({ method: req.method, path: u.pathname, query: Object.fromEntries(u.searchParams), auth: req.headers.authorization, body: body ? JSON.parse(body) : null });
+      res.setHeader("content-type", "application/json");
+      if (u.pathname === "/api/conversations.history") return res.end(JSON.stringify({ ok: true, messages: history, has_more: false }));
+      if (u.pathname === "/api/chat.postMessage") return res.end(JSON.stringify({ ok: true, ts: "1800000000.000001" }));
+      res.end("{}");
+    });
+  });
+  await new Promise((r) => srv.listen(port, "127.0.0.1", r));
+  t.after(() => srv.close());
+  const url = `http://127.0.0.1:${port}`;
+  return { url, seen, slackEnv: { SLACK_API_URL: `${url}/api`, SLACK_BOT_TOKEN: "xoxb-test", SLACK_CHANNEL_ID: "C0REVIEW" } };
+}
+
+function runAsync(cmd, args, { env, cwd }) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(cmd, args, { env, cwd });
+    let stdout = "", stderr = "";
+    p.stdout.on("data", (d) => (stdout += d));
+    p.stderr.on("data", (d) => (stderr += d));
+    p.on("error", reject).on("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
+T("notify posts JSON to the Slack webhook when configured", async (t) => {
   const ctx = mkCtx(t);
   const s = stubs(ctx);
+  const chat = await fakeChat(t);
   const msg = 'Review please: "quoted" PAY-412';
-  const r = sh(ctx, NOTIFY, [msg], { env: { PATH: s.bin + ctx.env.PATH, SLACK_WEBHOOK_URL: "https://hooks.example.test/T/B/x" } });
+  const r = await runAsync(BASH, [NOTIFY, msg], { env: { ...ctx.env, PATH: s.bin + ctx.env.PATH, SLACK_WEBHOOK_URL: `${chat.url}/hooks/T/B/x` }, cwd: ctx.dir });
   assert.equal(r.code, 0, r.stderr);
-  assert.deepEqual(JSON.parse(fs.readFileSync(`${s.out}.curl`, "utf8")), { text: msg });
-  assert.match(fs.readFileSync(`${s.out}.curlargs`, "utf8"), /hooks\.example\.test/);
+  assert.equal(r.stdout.trim(), msg);
+  assert.deepEqual(chat.seen.map((x) => [x.path, x.body]), [["/hooks/T/B/x", { text: msg }]]);
   assert.equal(fs.existsSync(`${s.out}.osa`), false);
+});
+
+T("notify posts an Adaptive Card to a Teams Workflows webhook", async (t) => {
+  const ctx = mkCtx(t);
+  const s = stubs(ctx);
+  const chat = await fakeChat(t);
+  const r = await runAsync(BASH, [NOTIFY, "Ready to test in staging: PAY-412"], { env: { ...ctx.env, PATH: s.bin + ctx.env.PATH, TEAMS_WEBHOOK_URL: `${chat.url}/teams` }, cwd: ctx.dir });
+  assert.equal(r.code, 0, r.stderr);
+  const card = chat.seen[0].body.attachments[0];
+  assert.equal(card.contentType, "application/vnd.microsoft.card.adaptive");
+  assert.equal(card.content.body[0].text, "Ready to test in staging: PAY-412");
+  assert.equal(fs.existsSync(`${s.out}.osa`), false);
+});
+
+T("notify falls back to the desktop when the chat provider fails", async (t) => {
+  const ctx = mkCtx(t);
+  const s = stubs(ctx);
+  const r = await runAsync(BASH, [NOTIFY, "hello"], { env: { ...ctx.env, PATH: s.bin + ctx.env.PATH, SLACK_WEBHOOK_URL: "http://127.0.0.1:9/down" }, cwd: ctx.dir });
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(fs.readFileSync(`${s.out}.osa`, "utf8"), /hello/);
 });
 
 T("notify just echoes the message where no notifier exists", (t) => {
@@ -718,4 +798,267 @@ test("dashboard page renders the demo board without console errors", { skip: UI_
     pw("close");
     await srv.stop();
   }
+});
+
+// 11. Review duty
+const DUTY = path.join(ROOT, "skills", "review-duty", "scripts", "review-duty.mjs");
+const SLACK_ME = "U0ME";
+const PATCH = "@@ -1,2 +1,3 @@\n a\n+b\n c";
+const finding = (severity, line, problem = `${severity} problem`, p = "src/util.js") => ({ severity, path: p, line, source: "codex", problem, fix: `fix ${severity}` });
+const CLEAN = JSON.stringify({ verdict: "pass", notes: "", findings: [] });
+
+// One origin with a refs/pull/<n>/head commit per PR, and fake gh state describing those PRs.
+function prRepo(ctx, prs) {
+  const { origin, clone } = makeRepo(ctx);
+  const state = { me: "kryoware", cloneUrl: fwd(origin), cloneDir: clone, searchItems: [], prs: {} };
+  for (const p of prs) {
+    const file = p.file || "src/util.js";
+    git(ctx, clone, "checkout", "-q", "-b", `pr${p.n}`, "main");
+    const head = commit(ctx, clone, file, `feat: change ${p.n}`);
+    git(ctx, clone, "push", "-q", "origin", `HEAD:refs/pull/${p.n}/head`);
+    const url = `https://github.com/${REPO}/pull/${p.n}`;
+    state.prs[p.n] = {
+      number: p.n, title: `Change ${p.n}`, url, state: "OPEN", isDraft: false, author: { login: "alice" }, headRefOid: head,
+      baseRefName: "main", additions: 3, deletions: 1, changedFiles: 1, statusCheckRollup: GREEN, files: [{ filename: file, patch: PATCH }], ...p.pr,
+    };
+    if (p.requested !== false) state.searchItems.push(url);
+  }
+  git(ctx, clone, "checkout", "-q", "main");
+  writeState(ctx, state);
+  return state;
+}
+
+function duty(ctx, env = {}, args = []) {
+  return runAsync(process.execPath, [DUTY, ...args], {
+    cwd: ctx.dir,
+    env: {
+      ...ctx.env,
+      TTS_GH: JSON.stringify([process.execPath, path.join(FAKES, "gh.mjs")]),
+      REVIEW_CMD: JSON.stringify([process.execPath, path.join(FAKES, "reviewer.mjs")]),
+      TTS_BASH: BASH,
+      CHAT_PROVIDER: "none",
+      ...env,
+    },
+  });
+}
+const dutyState = (ctx) => JSON.parse(fs.readFileSync(path.join(ctx.home, "review-duty", "state.json"), "utf8"));
+const RT = (name, fn) => test(name, { skip: SKIP, timeout: 60000 }, fn);
+
+RT("review duty posts an AI-labelled comment review and replies in the PR Slack thread", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 7, pr: { additions: 120, deletions: 30, changedFiles: 4 } }]);
+  const url = st.prs[7].url;
+  const chat = await fakeChat(t, { history: [
+    { ts: "1700000000.000200", text: "lunch?" },
+    { ts: "1700000000.000100", text: `Review please: Change 7\n<${url}|${url}> · PAY-412` },
+  ] });
+  const review = { verdict: "fix", notes: "", findings: [finding("P3", 40, "minor: ping @everyone <!channel>"), finding("P2", 2, "null deref when list is empty")] };
+  const env = { ...chat.slackEnv, CHAT_PROVIDER: "", SLACK_USER_ID: SLACK_ME, FAKE_REVIEW: JSON.stringify(review) };
+  const r = await duty(ctx, env);
+  assert.equal(r.code, 0, r.stderr);
+
+  const head = st.prs[7].headRefOid;
+  const reviewed = JSON.parse(fs.readFileSync(path.join(ctx.home, "review-duty", "runs", `acme__app-7-${head.slice(0, 7)}`, "reviewed.json"), "utf8"));
+  assert.deepEqual([reviewed.head, reviewed.base, reviewed.p3], [head, "main", "1"], "reviewer ran on the PR head with P3 enabled");
+
+  const s = readState(ctx);
+  assert.equal(s.postedReviews.length, 1);
+  const posted = s.postedReviews[0];
+  assert.equal(posted.event, "COMMENT");
+  assert.equal(posted.commit_id, head);
+  assert.match(posted.body, /^> \[!NOTE\]\n> \*\*AI-generated review\.\*\* Posted automatically on behalf of @kryoware by an LLM \(`fake-model-1`/);
+  assert.match(posted.body, /This is not an approval\. @kryoware gives the final approval\./);
+  assert.ok(posted.body.indexOf("| 1 | P2 |") < posted.body.indexOf("| 2 | P3 |"), "findings sorted by priority");
+  assert.match(posted.body, /outside the diff[\s\S]*#### P3 `src\/util\.js:40`/);
+  assert.ok(posted.body.includes("@​everyone") && !/@everyone/.test(posted.body), "LLM text cannot @-mention");
+  assert.match(posted.body, /150 changed lines \(trivial limit 50\)/);
+  assert.deepEqual(posted.comments.map((c) => [c.path, c.line, c.side]), [["src/util.js", 2, "RIGHT"]]);
+  assert.match(posted.comments[0].body, /^\*\*\[P2\]\*\* null deref[\s\S]*AI-generated comment \(`fake-model-1`\) posted on behalf of @kryoware/);
+
+  const msg = chat.seen.find((x) => x.path === "/api/chat.postMessage");
+  assert.equal(msg.auth, "Bearer xoxb-test");
+  assert.equal(msg.body.channel, "C0REVIEW");
+  assert.equal(msg.body.thread_ts, "1700000000.000100", "replied in the thread that linked the PR");
+  assert.match(msg.body.text, /^\*\[AI review\]\* <https:\/\/github\.com\/acme\/app\/pull\/7\|Change 7 \(#7\)>/);
+  assert.match(msg.body.text, /Not a human review/);
+  assert.match(msg.body.text, /Not approved\. Final approval: please check with <@U0ME>\./);
+  assert.ok(msg.body.text.indexOf("*P2*") < msg.body.text.indexOf("*P3*"));
+  assert.ok(msg.body.text.includes("&lt;!channel&gt;") && !msg.body.text.includes("<!channel>"), "Slack text is escaped");
+  assert.equal(dutyState(ctx).prs["acme/app#7"].status, "posted");
+
+  const again = await duty(ctx, env);
+  assert.equal(again.code, 0, again.stderr);
+  assert.equal(readState(ctx).postedReviews.length, 1, "same head is never reviewed twice");
+});
+
+RT("review duty auto-approves a trivial clean PR with green CI, bound to the reviewed commit", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 8 }]);
+  const r = await duty(ctx, { FAKE_REVIEW: JSON.stringify({ verdict: "pass", notes: "", findings: [finding("P3", 2, "consider a test")] }) });
+  assert.equal(r.code, 0, r.stderr);
+  const [posted] = readState(ctx).postedReviews;
+  assert.equal(posted.event, "APPROVE");
+  assert.equal(posted.commit_id, st.prs[8].headRefOid);
+  assert.match(posted.body, /AI-generated review[\s\S]*Approved automatically: the change is trivial, no blockers were found and CI is green\./);
+  assert.equal(posted.comments.length, 1, "P3 notes still ride along");
+  assert.equal(dutyState(ctx).prs["acme/app#8"].status, "approved");
+});
+
+RT("review duty never approves with P1/P2 findings, sensitive paths, failing CI or auto-approve off", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 11 }, { n: 12, file: ".github/workflows/ci.yml" }, { n: 13, pr: { statusCheckRollup: [check("build", "COMPLETED", "FAILURE")] } }]);
+  // The fake reviewer returns one review per run, so PR 11 (with a P2) runs on its own first.
+  let r = await duty(ctx, { FAKE_REVIEW: JSON.stringify({ verdict: "fix", notes: "", findings: [finding("P2", 2)] }) }, ["--pr", `https://github.com/${REPO}/pull/11`]);
+  assert.equal(r.code, 0, r.stderr);
+  r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  const byPr = Object.fromEntries(readState(ctx).postedReviews.map((x) => [x.pr, x]));
+  assert.deepEqual([byPr[11].event, byPr[12].event, byPr[13].event], ["COMMENT", "COMMENT", "COMMENT"]);
+  assert.match(byPr[11].body, /1 P1\/P2 finding\(s\)/);
+  assert.match(byPr[12].body, /touches sensitive paths: \.github\/workflows\/ci\.yml/);
+  assert.match(byPr[13].body, /CI is failing/);
+
+  const off = mkCtx(t);
+  prRepo(off, [{ n: 14 }]);
+  r = await duty(off, { FAKE_REVIEW: CLEAN, AUTO_APPROVE: "0" });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(off).postedReviews[0].event, "COMMENT");
+});
+
+RT("review duty waits for pending CI on a trivial PR, then approves once it is green", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 9, pr: { statusCheckRollup: [check("build", "IN_PROGRESS")] } }]);
+  let r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).postedReviews, undefined, "nothing posted while CI runs");
+  assert.equal(dutyState(ctx).prs["acme/app#9"].status, "await-ci");
+
+  const s = readState(ctx);
+  s.prs[9].statusCheckRollup = GREEN;
+  s.searchItems = [];
+  writeState(ctx, s);
+  // A failing reviewer proves the stored review is reused rather than re-run.
+  r = await duty(ctx, { FAKE_REVIEW_EXIT: "2" });
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(readState(ctx).postedReviews.map((x) => x.event), ["APPROVE"]);
+});
+
+RT("review duty does not approve when the head moves after the review", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 10 }]);
+  Object.assign(st.prs[10], { movedHead: "f".repeat(40), movesAfterViews: 1 });
+  writeState(ctx, st);
+  const r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).postedReviews, undefined);
+  assert.equal(dutyState(ctx).prs["acme/app#10"].review, null, "stale review dropped for a fresh one");
+});
+
+RT("review duty posts nothing when a reviewer fails, and gives up after three attempts", async (t) => {
+  const ctx = mkCtx(t);
+  const s = stubs(ctx);
+  prRepo(ctx, [{ n: 15 }]);
+  for (let i = 1; i <= 3; i++) {
+    const r = await duty(ctx, { FAKE_REVIEW_EXIT: "2", PATH: s.bin + ctx.env.PATH });
+    assert.equal(r.code, 1);
+    assert.match(r.stderr, new RegExp(`review incomplete \\(exit 2\\).*attempt ${i}/3`));
+  }
+  assert.equal(readState(ctx).postedReviews, undefined);
+  assert.equal(dutyState(ctx).prs["acme/app#15"].status, "failed");
+  assert.match(fs.readFileSync(`${s.out}.osa`, "utf8"), /Review duty gave up on https:\/\/github\.com\/acme\/app\/pull\/15/);
+});
+
+RT("review duty treats a Slack message that tags me as a review request", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 16, requested: false, pr: { additions: 200 } }]);
+  const chat = await fakeChat(t, { history: [{ ts: "1700000000.000300", text: `<@${SLACK_ME}> can you look at <${st.prs[16].url}>?` }] });
+  const r = await duty(ctx, { ...chat.slackEnv, SLACK_USER_ID: SLACK_ME, CHAT_PROVIDER: "slack", FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).postedReviews[0].pr, 16);
+  assert.equal(chat.seen.find((x) => x.path === "/api/chat.postMessage").body.thread_ts, "1700000000.000300");
+  assert.equal(dutyState(ctx).slackOldest, "1700000000.000300");
+});
+
+RT("review duty moves inline comments into the body when GitHub rejects them", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 17, pr: { additions: 99 } }]);
+  st.reject422 = true;
+  writeState(ctx, st);
+  const r = await duty(ctx, { FAKE_REVIEW: JSON.stringify({ verdict: "fix", notes: "", findings: [finding("P1", 2, "SQL injection")] }) });
+  assert.equal(r.code, 0, r.stderr);
+  const [posted] = readState(ctx).postedReviews;
+  assert.deepEqual(posted.comments, []);
+  assert.match(posted.body, /#### P1 `src\/util\.js:2`\nSQL injection/);
+});
+
+RT("review duty skips drafts and my own PRs, and --dry-run posts nothing", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 18, pr: { isDraft: true } }, { n: 19, pr: { author: { login: "kryoware" } } }, { n: 20 }]);
+  const r = await duty(ctx, { FAKE_REVIEW: CLEAN }, ["--dry-run"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).postedReviews, undefined);
+  assert.match(r.stdout, /GitHub review for https:\/\/github\.com\/acme\/app\/pull\/20[\s\S]*"event": "APPROVE"/);
+  assert.doesNotMatch(r.stdout, /pull\/1[89]/);
+  assert.equal(fs.existsSync(path.join(ctx.home, "review-duty", "state.json")), false);
+});
+
+RT("review duty treats renames out of sensitive paths as sensitive", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 21, file: "docs/notes.txt", pr: { additions: 0, deletions: 0 } }]);
+  st.prs[21].files = [{ filename: "docs/notes.txt", previous_filename: ".github/workflows/deploy.yml", status: "renamed" }];
+  writeState(ctx, st);
+  const r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  const [posted] = readState(ctx).postedReviews;
+  assert.equal(posted.event, "COMMENT");
+  assert.match(posted.body, /touches sensitive paths: \.github\/workflows\/deploy\.yml/);
+});
+
+RT("review duty withdraws its auto-approval when a new head is not trivial", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 22 }]);
+  let r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).postedReviews[0].event, "APPROVE");
+
+  git(ctx, st.cloneDir, "checkout", "-q", "pr22");
+  const head = commit(ctx, st.cloneDir, "src/big.js", "feat: much bigger");
+  git(ctx, st.cloneDir, "push", "-q", "origin", "HEAD:refs/pull/22/head");
+  const s = readState(ctx);
+  Object.assign(s.prs[22], { headRefOid: head, additions: 400 });
+  writeState(ctx, s);
+  r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  const after = readState(ctx);
+  assert.deepEqual(after.postedReviews.map((x) => [x.event, x.commit_id]), [["APPROVE", st.prs[22].headRefOid], ["COMMENT", head]]);
+  assert.equal(after.dismissed.length, 1);
+  assert.equal(after.dismissed[0].review, 1, "the earlier approval is dismissed");
+  assert.match(after.dismissed[0].fields.message, /AI auto-approval withdrawn/);
+});
+
+RT("review duty ignores Slack links to other hosts or non-PR urls without losing the rest", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 23, requested: false, pr: { additions: 200 } }]);
+  const chat = await fakeChat(t, { history: [
+    { ts: "1700000000.000500", text: `<@${SLACK_ME}> please <${st.prs[23].url}>` },
+    { ts: "1700000000.000400", text: `<@${SLACK_ME}> https://evil.example/acme/app/pull/5 and https://x.com/pull/5` },
+  ] });
+  const r = await duty(ctx, { ...chat.slackEnv, SLACK_USER_ID: SLACK_ME, CHAT_PROVIDER: "slack", FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stderr, /ignoring Slack request for https:\/\/evil\.example/);
+  assert.deepEqual(readState(ctx).postedReviews.map((x) => x.pr), [23]);
+  assert.equal(dutyState(ctx).slackOldest, "1700000000.000500");
+});
+
+RT("review duty keeps a corrupt state file and releases its lock", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 24 }]);
+  const dir = path.join(ctx.home, "review-duty");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "state.json"), "{ not json");
+  const r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 1);
+  assert.equal(fs.readFileSync(path.join(dir, "state.json"), "utf8"), "{ not json", "not overwritten");
+  assert.equal(fs.existsSync(path.join(dir, "lock")), false, "lock released");
+  assert.equal(readState(ctx).postedReviews, undefined);
 });
