@@ -212,6 +212,17 @@ skills/ticket/scripts/event.sh PAY-412 evidence needs "Attach 3 screenshots to P
 
 Stages are `classify workspace implement review evidence pr ask merge staging done`. Statuses are `start` (agent working), `wait` (external system), `needs` (you), `ok`, `fail` (agent retrying) and `skip`. `crossreview.sh`, `wait-pr.sh` and `wait-staging.sh` record their own events when `TICKET` is set.
 
+Agents can also emit independent answer or approval requests using the special `request` stage. Use `needs` with a nonempty action in `detail`, a stable nonempty string `data.id`, and `data.kind` of `answer` or `approval`. Emit `ok` with the same ID after the answer or approval is handled (including rejection or cancellation):
+
+```sh
+skills/ticket/scripts/event.sh PAY-412 request needs "Which region should we use?" 'data={"id":"region-1","kind":"answer"}'
+skills/ticket/scripts/event.sh PAY-412 request needs "Approve the migration plan" 'data={"id":"plan-1","kind":"approval"}'
+skills/ticket/scripts/event.sh PAY-412 request ok "Answer received" 'data={"id":"region-1"}'
+skills/ticket/scripts/event.sh PAY-412 request ok "Approval handled" 'data={"id":"plan-1"}'
+```
+
+Request events do not move the workflow or close its current stage. Pending requests appear in Needs you with their action text; each ticket is counted once even with multiple requests or an existing workflow `needs` reason. Resolving one ID leaves other reasons intact. Repeating a pending ID updates its action; use a new ID for each new request. Malformed request events are ignored. The dashboard remains read-only: the agent handles the answer or approval in its host and emits the resolution event. No answers, approval decisions, or secrets need to be stored in the event log.
+
 The server binds to `127.0.0.1` only and serves a fixed list of files. Ticket text is rendered as text, never as HTML. To run it in Docker, set `HOST=0.0.0.0`, publish the port to localhost only (`-p 127.0.0.1:4477:4477`), and mount the events folder.
 
 ## Tests

@@ -58,7 +58,7 @@ const STATUS_RANK = { needs: 0, fail: 1, wait: 2, start: 3, ok: 4, skip: 5 };
 const STATUS_ICON = { wait: "clock", needs: "alert", ok: "check", fail: "x", skip: "minus" };
 
 const isDone = (t) => t.stage === "done" && t.status === "ok";
-const statusWord = (t) => (isDone(t) ? "Done" : STATUS_WORD[t.status] || t.status);
+const statusWord = (t) => (t.needsYou ? "Needs you" : isDone(t) ? "Done" : STATUS_WORD[t.status] || t.status);
 const stationOf = (t) => stageLabel(t.stage, t.type);
 
 function statusIcon(status) {
@@ -136,7 +136,7 @@ function matches(t, skipStatus = false) {
   if (state.type !== "all" && t.type !== state.type) return false;
   if (state.repo !== "all" && t.repo !== state.repo) return false;
   if (state.station && t.stage !== state.station) return false;
-  if (state.q && !`${t.id} ${t.title} ${t.repo} ${t.detail} ${t.branch}`.toLowerCase().includes(state.q.toLowerCase())) return false;
+  if (state.q && !`${t.id} ${t.title} ${t.repo} ${t.detail} ${t.needsDetail} ${t.branch}`.toLowerCase().includes(state.q.toLowerCase())) return false;
   if (skipStatus) return true;
   if (state.status === "needs") return t.needsYou;
   if (state.status === "active") return !isDone(t);
@@ -223,7 +223,7 @@ function animateSlips(changed, added) {
 }
 
 /* Slips */
-function ariaName(t) { return `${t.id}, ${t.title || "Untitled ticket"}, ${stationOf(t)}, ${statusWord(t).toLowerCase()}${t.detail ? `: ${t.detail}` : ""}`; }
+function ariaName(t) { return `${t.id}, ${t.title || "Untitled ticket"}, ${stationOf(t)}, ${statusWord(t).toLowerCase()}${t.needsDetail || t.detail ? `: ${t.needsDetail || t.detail}` : ""}`; }
 
 function slipBase(t, scope, children) {
   return h("button", {
@@ -234,9 +234,11 @@ function slipBase(t, scope, children) {
 }
 
 function statusLine(t) {
-  return h("span", { class: `status-line st-${t.status}` },
-    h("span", { class: "st-head" }, statusIcon(t.status), h("span", { class: "st-word" }, statusWord(t))),
-    t.detail && h("span", { class: "st-detail" }, t.detail));
+  const status = t.needsYou ? "needs" : t.status;
+  const detail = t.needsDetail || t.detail;
+  return h("span", { class: `status-line st-${status}` },
+    h("span", { class: "st-head" }, statusIcon(status), h("span", { class: "st-word" }, statusWord(t))),
+    detail && h("span", { class: "st-detail" }, detail));
 }
 
 function railSlip(t) {
@@ -251,7 +253,7 @@ function railSlip(t) {
 function needsSlip(t) {
   return slipBase(t, "strip", [
     h("span", { class: "slip-top" }, h("span", { class: "slip-id" }, t.id), timerEl("chip", t, { title: "Waiting at this station" })),
-    h("span", { class: "ask" }, t.detail || "Waiting on you"),
+    h("span", { class: "ask" }, t.needsDetail),
     h("span", { class: "stn" }, stationOf(t)),
   ]);
 }
@@ -347,7 +349,7 @@ const COLS = [
   { key: "title", label: "Title", cmp: (a, b) => a.title.localeCompare(b.title) },
   { key: "type", label: "Type", cmp: (a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) },
   { key: "stage", label: "Station", cmp: (a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) },
-  { key: "status", label: "Status", cmp: (a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] },
+  { key: "status", label: "Status", cmp: (a, b) => STATUS_RANK[a.needsYou ? "needs" : a.status] - STATUS_RANK[b.needsYou ? "needs" : b.status] },
   { key: "at", label: "At station", desc: true, cmp: (a, b) => stageAge(a, Date.now()) - stageAge(b, Date.now()) },
   { key: "lead", label: "Lead time", desc: true, cmp: (a, b) => leadTime(a) - leadTime(b) },
   { key: "pr", label: "PR" },
@@ -571,7 +573,7 @@ function receiptEl(t) {
       h("dl", { class: "r-figs" },
         !isDone(t) && h("div", {}, h("dt", {}, "At station"), h("dd", {}, timerEl("station", t, { cls: "plain" }))),
         h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "" })))),
-      t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.detail || "Waiting on you"))),
+      t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.needsDetail))),
     h("hr", { class: "perf" }),
     h("ol", { class: "r-stages" }, keys.map((k) => stageLine(t, k, now))),
     findings && h("section", { class: "r-sec" }, h("h3", {}, "Cross-review findings"), findings),
