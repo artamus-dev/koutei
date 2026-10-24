@@ -742,6 +742,8 @@ function receiptEl(t) {
 function renderReceipt() {
   const el = $("#receipt");
   $("#receipt-backdrop").hidden = !state.selected;
+  // The scrim makes the receipt modal: keep Tab inside it.
+  for (const id of ["#topbar", "#main", "#banner", "#archive-status"]) $(id).inert = !!state.selected;
   const t = state.archived ? state.archived.byId.get(state.selected) : state.byId.get(state.selected);
   if (!state.selected) {
     el.classList.remove("open");
