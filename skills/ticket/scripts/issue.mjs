@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { dependencyRefs } from "./dependencies.mjs";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -19,7 +20,8 @@ export function normalize(raw) {
       if (item) acceptance.push(item[1].trim());
     }
   }
-  return { id: `${match[1]}#${match[2]}`, title: raw.title, type, url: raw.url, status: raw.state, labels, description, acceptance, source: "github" };
+  const dependencies = dependencyRefs(description, match[1]);
+  return { ...(dependencies.length ? { dependencies } : {}), id: `${match[1]}#${match[2]}`, title: raw.title, type, url: raw.url, status: raw.state, labels, description, acceptance, source: "github" };
 }
 
 export function issue(ref, close = false, run = args => execFileSync("gh", args, { encoding: "utf8", timeout: 15000, windowsHide: true })) {

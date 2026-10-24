@@ -39,6 +39,10 @@ The dashboard tracks workflow stages; GitHub Issues track open/closed state. Aft
 
 Use `Refs <issue-url>` in PR bodies so merging does not automatically close the issue before staging verification. Scripts only record dashboard events; after background helpers finish, apply the completion rule above yourself.
 
+## Revert after staging failure
+
+For `/ticket revert <id>`, read the recorded PR URL and verify the latest staging event is `fail`. Run `node <skill>/scripts/revert.mjs <pr-url>` to create a draft revert PR. Resume that PR's branch in a worktree, keeping the returned base. Treat it as a bug: test the reverted behavior, run cross-review and evidence, then use the ordinary review request, approval, CI, merge and staging gates below. Reuse an existing open revert PR on resume. Never revert an unmerged PR or automatically revert on staging failure.
+
 ## 0. Preflight, then fetch and classify
 
 Before fetching or classifying the ticket, run `SKIP_CODERABBIT=1 node <kit>/scripts/doctor.mjs`
@@ -107,6 +111,10 @@ git worktree add ../<repo>-<issue-slug> -b <branch> origin/<base>
 
 Work inside the new worktree from here on. Read its AGENTS.md / CLAUDE.md / README / Makefile / package.json for build, test and run commands. If services are needed, start them with `docker compose up -d --wait` and stop them when done.
 
+Before creating a workspace for a GitHub issue, run `node <skill>/scripts/dependencies.mjs <issue-url>`. It reads `Depends on #N`, `owner/repo#N`, or full issue URLs and verifies linked PRs. A closed issue alone does not satisfy a dependency. Fail closed on lookup errors. Record the result as event `data` on every check, including when unblocked; the dashboard retains blockers across implementation events until that refreshed result clears them.
+
+If `blocked` is true, record `workspace needs` with `Blocked: depends on <issue URLs>; waiting for their PRs to merge` and the dependency result as `data`. This makes the blocker visible in Needs you. If exactly one same-repository dependency has an unambiguous open PR branch (`base`), use that as the workspace and PR base while developing the stack. Otherwise wait for dependencies before workspace setup. Before requesting review or merging, rerun the helper; remain blocked until all dependencies merge, then fetch/rebase onto the repository default (or user-selected) base, update the PR base, recheck and re-review. Rerun checks on resume.
+
 ## 2. Implement
 
 For classified UI work only, invoke the `impeccable` skill before building or changing the interface and follow its guidance alongside the work-type steps below. If unavailable, tell the user: `impeccable is unavailable; run bash <kit>/install.sh and install the external impeccable skill if it is still missing.` Continue implementation without it and record the fallback in the implement event detail. For non-UI work, never invoke impeccable; follow the existing implementation flow.
@@ -173,7 +181,9 @@ For UI work, also include `UI guidance: impeccable guided the UI` when invoked, 
 gh pr create --draft --base <base> --title "<conventional title>" --body-file <file>
 ```
 
-`gh` cannot upload images. When media is required, keep the PR draft and give the user the exact evidence paths to drag into the PR. Run `gh pr ready` once they confirm it is attached, or immediately when media is not required or was skipped by the user.
+For automatic evidence upload, use `KOUTEI_EVIDENCE_UPLOAD=1 node <skill>/scripts/evidence.mjs <sanitized-files...>` only when the user opted in. It stores files on the orphan `koutei-evidence` branch and prints Markdown links. Public repos also require `KOUTEI_PUBLIC_EVIDENCE=1`. Inspect for private data first; uploads persist in Git history. Append links to the PR body and verify they load for reviewers before marking ready.
+
+Without opt-in, `gh` cannot attach images directly. When media is required, keep the PR draft and give the user the exact evidence paths to drag into the PR. Run `gh pr ready` once they confirm it is attached, or immediately when media is not required or was skipped by the user.
 
 ## 6. Ask for review
 
@@ -197,12 +207,15 @@ After successfully submitting the review request, record `ask ok`. A failed or s
 
 ## 7. Monitor and merge (feature, bug)
 
+For monitoring that survives closing the session, prefer `node <skill>/scripts/waiters.mjs start <id> pr <pr-url> --merge`. Omit `--merge` when merge was skipped; preserve saved stage choices. Jobs persist under `$KOUTEI_HOME/waiters`; inspect with `status` and restart pending jobs with `resume` after a reboot. See [background monitoring](background.md) for launchd. Detached jobs retry timeouts, stop on failures, honor merge-only completion and skipped staging, and notify through configured chat. They do not close issues or perform staging testing/cleanup; reconcile events on resume.
+
 ```sh
 TICKET=<id> <skill>/scripts/wait-pr.sh <pr-url> --merge --timeout 110
 ```
 
 Run it as a background command when the harness supports that, otherwise in a separate terminal. Keep `--timeout` below the harness's background command limit (pass that limit explicitly, e.g. 2 hours in Claude Code) and restart the waiter on exit 2 until the user says stop. It merges only when every check (Jenkins publishes through GitHub Checks) is green, the PR is not draft, there are no conflicts, a reviewer approved the current head commit (approvals of older commits show as `review=stale` and do not count) and nobody requested changes. It squash-merges with `--delete-branch` and `--match-head-commit`, and prints the merge commit SHA.
 
+- Failed Jenkins check runs get at most one re-request per repository/head, persisted under `$KOUTEI_HOME/check-retries`. Jenkins must handle re-request webhooks and the token needs Checks write permission. Other providers and rejected re-requests retain the failure path. An unchanged failed response waits until the original deadline; a later failed completion is not retried again.
 - exit 1: read `gh pr checks` (follow the Jenkins details URL for logs), review threads and bot comments. Fix valid issues, push, rerun step 3 on the new commits, reply on the threads, restart the waiter.
 - exit 2: timed out waiting; report the state and restart when asked.
 - If the user said to stop before merge, drop `--merge` and report when the PR is ready.
@@ -216,7 +229,7 @@ Skip this step when `<skill>/scripts/completion.sh` prints `merge` (`COMPLETION`
 TICKET=<id> <skill>/scripts/wait-staging.sh <merge-sha> --timeout 90
 ```
 
-It waits for the check run matching `$STAGING_CHECK` (default `staging|deploy`) on the merge commit. On exit 0, tell the user through the same chat route as step 6: `Ready to test in staging: <PR title> <details url>`. On exit 1, send the failure and the Jenkins link. On exit 2, report that no deploy check appeared and which name was expected.
+It waits for checks matching `$STAGING_CHECK` (default `staging|deploy`) on the merge commit, or the newest matching deploy among default-branch descendants. Divergent history is rejected; only successful checks count. On exit 0, tell the user through the same chat route as step 6: `Ready to test in staging: <PR title> <details url>`. On exit 1, send the failure and Jenkins link and offer `/ticket revert <id>`. On exit 2, report that no deploy check appeared and which name was expected.
 
 Then clean up, only after `gh pr view <url> --json state --jq .state` prints `MERGED`: `git worktree remove ../<repo>-<issue-slug>` and `git branch -D <branch>` (squash merges leave the branch's commits unmerged, so `-d` refuses).
 

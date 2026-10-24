@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
+import { fold, summarize } from "./fold.js";
 import { demoEvents, nextDemoEvent } from "./demo.mjs";
 
 const args = process.argv.slice(2);
@@ -80,7 +81,7 @@ function listArchives() {
   }
   return ids.filter(id => archiveId.test(id)).sort().reverse().flatMap(id => {
     const events = archiveEvents(id);
-    return events ? [{ id, date: id.split("_")[0].replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/, "T$1:$2:$3.$4Z"), tickets: [...new Set(events.map(e => e.ticket).filter(Boolean))] }] : [];
+    return events ? [{ id, date: id.split("_")[0].replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/, "T$1:$2:$3.$4Z"), summary: summarize(fold(events)), tickets: [...new Set(events.map(e => e.ticket).filter(Boolean))] }] : [];
   });
 }
 
@@ -169,7 +170,7 @@ const server = http.createServer((req, res) => {
 
   if (pathname === "/api/events") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify({ demo, home: demo ? "(demo data)" : eventsDir, events: readEvents() }));
+    res.end(JSON.stringify({ demo, home: demo ? "(demo data)" : eventsDir, events: readEvents(), summary: summarize([...fold(readEvents()), ...listArchives().flatMap(a => fold(archiveEvents(a.id)))]) }));
     return;
   }
   if (pathname === "/api/stream") {
