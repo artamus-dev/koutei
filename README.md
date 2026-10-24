@@ -271,7 +271,8 @@ npm run demo               # same UI with clearly fake sample tickets; one ticke
 
 - **Needs you**: tickets waiting on you, longest-waiting first, each with the exact ask ("Attach 3 screenshots to PR #418", "Approval is stale").
 - **Rail**: one column per stage, from Classify through Done. Each ticket slip shows its time at that stage, coloured green, then amber, then red as it ages, like a kitchen display. Slips slide to the next stage as events land. The `?` on each stage explains its gate.
-- **List**: a sortable table with a progress strip per ticket.
+- **List**: a sortable table with a progress strip and reported token usage per ticket. Unavailable usage differs from zero.
+- **Cycle times and usage**: expand the section above the board for median and p90 stage durations across live tickets and archives. Active and skipped stages are excluded; sample counts are shown. Archives include token totals and reporting coverage.
 - **Receipt**: click any slip (or open `#PAY-412`) for the full record: every stage with elapsed time and detail, cross-review findings, PR gate state, the staging link, and the raw event log.
 - **Clear**: confirms how many tickets will be archived; Cancel changes nothing. Confirm moves current `.jsonl` event files into a dated directory under `~/.koutei/archives/` (or `$KOUTEI_HOME/archives/`) and empties the live board without reloading. New events, even for the same ticket ID, start fresh histories. Clear shares the workflow's per-ticket locks; if a ticket is syncing, nothing moves and you can retry after sync finishes. If a filesystem error interrupts Clear, completed moves remain available in Archives; inspect both views before retrying.
 - **Archives**: browse each dated archive and open tickets in the same receipt, with stages, findings, PR, staging, event log and raw events. Archived details are read-only. In demo mode, Clear and archives affect memory only and reset when the demo server restarts.
@@ -381,7 +382,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 - **Tag builds.** A pre-release tag starts any Jenkins job that builds tags, and any remaining GitHub workflow that triggers on `v*` tags.
 - **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.koutei/review-duty/state.json`).
 - **Slack `not_in_channel` or `missing_scope`.** Invite the bot to the channel, and add `channels:history` (`groups:history` for private channels) and `chat:write`.
-- **Known limits.** The waiters run only while the agent session or terminal stays open; unattended monitoring needs `nohup` or a launchd job. If Jenkins batches several merges into one staging build, the deploy check lands on the newest commit, so `wait-staging.sh` on an earlier merge SHA times out: pass the newer SHA.
+- **Background monitoring.** `node skills/ticket/scripts/waiters.mjs start <id> pr <pr-url> --merge` persists and detaches monitoring. `status` shows jobs; `resume` restarts pending jobs after reboot. See [launchd setup and recovery](skills/ticket/background.md). Staging accepts successful deploy checks on descendants, including batched deploys. Jenkins failures are re-requested once per head when permissions and Jenkins support it; other failures still need attention.
 
 ### Ticket token usage and reasoning
 
@@ -397,3 +398,13 @@ export TICKET_AGENT_USAGE='{"input_tokens":100,"cache_read_input_tokens":400,"ca
 ```
 
 Both examples produce 1,200 total tokens. Cached reads and cache writes are included in displayed input, never added twice. Refresh the snapshot before recording an event. Repeated snapshots replace the current session's counts; resumed sessions add their own counts. Unknown usage displays Unavailable. Runtime usage must be supplied by the agent or host; the dashboard does not scan private transcripts or infer reasoning settings from the model name. See [Codex JSON output](https://developers.openai.com/codex/noninteractive) and [Claude programmatic output](https://code.claude.com/docs/en/headless).
+
+### Dependencies, reverts and evidence
+
+Put `Depends on #42` (or `owner/repo#42`, or a full issue URL) in an issue. The ticket workflow records blockers in Needs you and uses a single unambiguous same-repository dependency branch as the stack base. Dependencies must have merged PRs before review/merge proceeds; rebase and re-review against the final base afterward.
+
+After staging failure, `/ticket revert <id>` creates a draft revert PR through `gh pr revert`, then follows the ordinary tests, review, CI and approval gates. Staging failure alone never authorizes a revert merge.
+
+Opt in to evidence upload with `KOUTEI_EVIDENCE_UPLOAD=1 node skills/ticket/scripts/evidence.mjs <sanitized.png>`. Files are committed to the orphan `koutei-evidence` branch and Markdown links are printed. Public repositories also require `KOUTEI_PUBLIC_EVIDENCE=1`. Private links require repository access. Uploads remain in Git history; manual attachment remains the default.
+
+Jenkins retries require Checks write permission and support for re-request webhooks ([GitHub API](https://docs.github.com/en/rest/checks/runs#rerequest-a-check-run)). Reverts use the installed [GitHub CLI command](https://cli.github.com/manual/gh_pr_revert).

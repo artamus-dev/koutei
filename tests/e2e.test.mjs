@@ -67,6 +67,7 @@ function mkCtx(t) {
     KOUTEI_NO_BROWSER: "1",
     KOUTEI_HOME: fwd(path.join(dir, "home")),
     FAKE_GH_STATE: fwd(path.join(dir, "gh-state.json")),
+    TTS_GH: JSON.stringify([process.execPath, path.join(FAKES, "gh.mjs")]),
     GIT_CONFIG_GLOBAL: fwd(gitconfig),
     GIT_CONFIG_NOSYSTEM: "1",
   });
@@ -76,6 +77,22 @@ function mkCtx(t) {
 const writeState = (ctx, s) => fs.writeFileSync(ctx.statePath, JSON.stringify(s));
 const readState = (ctx) => JSON.parse(fs.readFileSync(ctx.statePath, "utf8"));
 const patchState = (ctx, p) => writeState(ctx, { ...(fs.existsSync(ctx.statePath) ? readState(ctx) : {}), ...p });
+
+T('detached waiter survives its launching process and persists completion', async t => {
+  const ctx = mkCtx(t);
+  writeState(ctx, { repo: REPO_INFO, prSequence: [snap({ reviews: [review('reviewer', 'APPROVED', HEAD_A)] })] });
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'waiters.mjs'), 'start', 'DETACHED-1', 'pr', PR_URL], { cwd: ctx.dir, env: { ...ctx.env, E2E_BASH: BASH, CHAT_PROVIDER: 'stdout' }, encoding: 'utf8', timeout: 10000 });
+  assert.equal(r.status, 0, r.stderr);
+  const file = r.stdout.trim();
+  let job;
+  for (let n = 0; n < 150; n++) {
+    job = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (job.state !== 'pending' && !fs.existsSync(`${file}.lock`)) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(job.state, 'complete', fs.readFileSync(file.replace(/\.json$/, '.log'), 'utf8'));
+  assert.equal(readState(ctx).merged, undefined);
+});
 
 function sh(ctx, script, args = [], { env = {}, cwd = ctx.dir, input, timeout = 30000 } = {}) {
   const r = spawnSync(BASH, [script, ...args], { env: { ...ctx.env, ...env }, cwd, encoding: "utf8", input, timeout });

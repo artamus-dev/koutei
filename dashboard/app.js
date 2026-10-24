@@ -153,6 +153,7 @@ function renderArchives() {
     ...(!state.archives.length ? [h("p", {}, "No archives yet. Clear moves the current board here.")] : []),
     ...state.archives.map(archive => h("section", {},
       h("h3", {}, new Date(archive.date).toLocaleString()),
+      h("p", { class: "mono" }, usageSummary(archive.summary)),
       h("ul", {}, archive.tickets.map(id => h("li", {}, h("button", {
         type: "button", dataset: { archive: archive.id, archivedTicket: id },
         onclick: async (e) => {
@@ -216,6 +217,7 @@ async function load() {
     const res = await fetch("/api/events", { cache: "no-store" });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
+    renderStats(data.summary);
     state.demo = !!data.demo;
     state.home = String(data.home || "");
     ingest(Array.isArray(data.events) ? data.events : []);
@@ -479,6 +481,7 @@ const COLS = [
   { key: "status", label: "Status", cmp: (a, b) => STATUS_RANK[a.needsYou ? "needs" : a.status] - STATUS_RANK[b.needsYou ? "needs" : b.status] },
   { key: "at", label: "At station", desc: true, cmp: (a, b) => stageAge(a, Date.now()) - stageAge(b, Date.now()) },
   { key: "lead", label: "Lead time", desc: true, cmp: (a, b) => leadTime(a) - leadTime(b) },
+  { key: "tokens", label: "Tokens", desc: true, cmp: (a, b) => (a.usage?.total ?? -1) - (b.usage?.total ?? -1) },
   { key: "pr", label: "PR" },
   { key: "updated", label: "Updated", desc: true, cmp: (a, b) => Date.parse(a.updated) - Date.parse(b.updated) },
 ];
@@ -527,6 +530,7 @@ function listRow(t) {
     h("td", { class: "td-status" }, statusLine(t)),
     h("td", {}, timerEl("station", t, { cls: "mono plain" })),
     h("td", {}, timerEl("lead", t, { cls: "mono" })),
+    h("td", { class: "mono" }, t.usage ? t.usage.total.toLocaleString() : "Unavailable"),
     h("td", {}, prCell(t)),
     h("td", {}, timerEl("updated", t, { cls: "dim" })));
 }
@@ -928,3 +932,20 @@ render();
 load();
 connect();
 setInterval(refreshTimers, 30000);
+
+function usageSummary(summary) {
+  return summary ? `${summary.tokens.toLocaleString()} reported tokens · ${summary.reported}/${summary.tickets} tickets with usage` : 'Usage unavailable';
+}
+function renderStats(summary) {
+  const root = $('#stats');
+  if (!summary) { root.hidden = true; return; }
+  root.hidden = false;
+  root.replaceChildren(h('summary', {}, 'Cycle times and usage · live tickets and archives'),
+    h('p', { class: 'mono' }, usageSummary(summary)),
+    h('p', {}, 'Completed stage visits only; active and skipped stages are excluded. p90 uses the nearest rank.'),
+    h('div', { class: 'table-wrap' }, h('table', {},
+      h('thead', {}, h('tr', {}, ['Station', 'Samples', 'Median', 'p90'].map(text => h('th', { scope: 'col' }, text)))),
+      h('tbody', {}, summary.stages.map(s => h('tr', {}, h('th', { scope: 'row' }, STAGE_LABELS[s.key]),
+        h('td', { class: 'mono' }, String(s.count)), h('td', { class: 'mono' }, s.median === null ? 'Unavailable' : fmtDur(s.median)),
+        h('td', { class: 'mono' }, s.p90 === null ? 'Unavailable' : fmtDur(s.p90))))))));
+}

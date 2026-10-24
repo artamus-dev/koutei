@@ -80,7 +80,18 @@ while :; do
     MERGED) sha=$(gh pr view "$url" --json mergeCommit --jq .mergeCommit.oid); merged "Merged ${sha:0:7}"; exit 0 ;;
     CLOSED) echo "PR closed without merge" >&2; ev needs "PR closed without merge"; exit 1 ;;
   esac
-  [ "$ci" = failed ] && { gh pr checks "$url" >&2 || true; ev fail "A required check failed"; exit 1; }
+  if [ "$ci" = failed ]; then
+    retry=0
+    node "$here/retry-checks.mjs" "$repo" "$head" || retry=$?
+    if { [ "$retry" = 0 ] || [ "$retry" = 3 ]; } && [ "$(date +%s)" -lt "$deadline" ]; then
+      ev wait "Re-requested failed Jenkins checks once for ${head:0:7}"
+      sleep "$interval"
+      continue
+    fi
+    gh pr checks "$url" >&2 || true
+    ev fail "A required check failed; automatic retry unavailable or already used"
+    exit 1
+  fi
   [ "$review" = changes ] && { echo "Changes requested" >&2; ev fail "Reviewer requested changes"; exit 1; }
   [ "$mergeable" = CONFLICTING ] && { echo "Merge conflict with base" >&2; ev fail "Merge conflict with base"; exit 1; }
 
