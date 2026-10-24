@@ -75,5 +75,3 @@ async page => {
   await page.screenshot({ path: '.playwright-cli/features-mobile.png' });
   return 'PASS: resume clipboard, heartbeat, timing, selective notifications and deduplication, archived PR/repo/status search, duplicate IDs, mobile layout';
 }
-
-
