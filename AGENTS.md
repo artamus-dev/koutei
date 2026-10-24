@@ -1,3 +1,3 @@
 # Agent notes
 
-Completion: merge
+Repository workflow settings live in `.koutei/settings.json`.

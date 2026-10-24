@@ -206,11 +206,11 @@ Run it as a background command when the harness supports that, otherwise in a se
 - exit 1: read `gh pr checks` (follow the Jenkins details URL for logs), review threads and bot comments. Fix valid issues, push, rerun step 3 on the new commits, reply on the threads, restart the waiter.
 - exit 2: timed out waiting; report the state and restart when asked.
 - If the user said to stop before merge, drop `--merge` and report when the PR is ready.
-- GitHub does not let authors approve their own PRs. Pass `--no-approval` only when the user explicitly says the PR can merge on green CI alone.
+- GitHub does not let authors approve their own PRs. The waiter reads `requireApproval` from the repository's `.koutei/settings.json` (default `true`). A waiver requires `false` in both the checkout and the PR's base commit; a PR cannot waive its own approval by introducing the setting. Requested changes still block. Pass `--no-approval` only for the user's explicit one-off waiver. Never add or change repository policy merely to unblock this ticket.
 
 ## 8. Staging (feature, bug)
 
-Skip this step when `<skill>/scripts/completion.sh` prints `merge` (repo AGENTS.md has `Completion: merge`): `wait-pr.sh --merge` already records `done ok` at the merge.
+Skip this step when `<skill>/scripts/completion.sh` prints `merge` (`COMPLETION`, then `.koutei/settings.json` completion, then legacy `Completion:` in AGENTS.md, default `staging`): `wait-pr.sh --merge` already records `done ok` at the merge.
 
 ```sh
 TICKET=<id> <skill>/scripts/wait-staging.sh <merge-sha> --timeout 90
