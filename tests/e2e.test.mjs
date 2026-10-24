@@ -173,6 +173,13 @@ function gate(t, seq, args = ["--merge", "--timeout", "1"], env = {}, settings) 
   if (settings !== undefined) {
     fs.mkdirSync(path.join(ctx.dir, ".koutei"));
     fs.writeFileSync(path.join(ctx.dir, ".koutei", "settings.json"), JSON.stringify(settings));
+    if (settings?.requireApproval === false) {
+      git(ctx, ctx.dir, "init");
+      git(ctx, ctx.dir, "add", "-f", ".koutei/settings.json");
+      git(ctx, ctx.dir, "commit", "-m", "existing solo policy");
+      const baseRefOid = git(ctx, ctx.dir, "rev-parse", "HEAD");
+      seq = seq.map(s => ({ ...s, baseRefOid }));
+    }
   }
   writeState(ctx, { prSequence: seq, mergeSha: MERGE_SHA });
   const r = sh(ctx, WAIT_PR, [PR_URL, ...args], { env: { TICKET: "PAY-412", ...env } });
@@ -499,6 +506,20 @@ T("solo repository merges without approval and completes at merge from shared se
   assert.ok(state.merged);
   assert.equal(events.at(-1).completion, "merge");
   assert.ok(!events.some(e => /Waiting for an approving review|Approval is stale/.test(e.detail)));
+});
+
+T("a PR cannot waive its own approval by changing repository settings", (t) => {
+  const ctx = mkCtx(t);
+  git(ctx, ctx.dir, "init");
+  git(ctx, ctx.dir, "commit", "--allow-empty", "-m", "default approval policy");
+  const baseRefOid = git(ctx, ctx.dir, "rev-parse", "HEAD");
+  fs.mkdirSync(path.join(ctx.dir, ".koutei"));
+  fs.writeFileSync(path.join(ctx.dir, ".koutei", "settings.json"), JSON.stringify({ requireApproval: false }));
+  writeState(ctx, { prSequence: [snap({ baseRefOid })], mergeSha: MERGE_SHA });
+  const r = sh(ctx, WAIT_PR, [PR_URL, "--merge", "--timeout", "0"], { env: { TICKET: "PAY-412" } });
+  assert.equal(r.code, 2, r.stderr);
+  assert.equal(readState(ctx).merged, undefined);
+  assert.ok(readEvents(ctx, "PAY-412").some(e => /Waiting for an approving review/.test(e.detail)));
 });
 
 T("invalid repository settings stop before reading or merging a PR", (t) => {

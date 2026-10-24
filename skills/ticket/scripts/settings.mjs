@@ -9,7 +9,14 @@ try {
   try { root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch {}
   const file = path.join(root, ".koutei", "settings.json");
   let settings = {};
-  try { settings = JSON.parse(fs.readFileSync(file, "utf8")); }
+  try {
+    const revision = process.argv[3];
+    if (revision) {
+      if (!/^[a-f0-9]{40,64}$/.test(revision)) throw new Error("expected a base commit SHA");
+      const exists = execFileSync("git", ["ls-tree", "--name-only", revision, "--", ".koutei/settings.json"], { cwd: root, encoding: "utf8" }).trim();
+      if (exists) settings = JSON.parse(execFileSync("git", ["show", `${revision}:.koutei/settings.json`], { cwd: root, encoding: "utf8" }));
+    } else settings = JSON.parse(fs.readFileSync(file, "utf8"));
+  }
   catch (error) { if (error.code !== "ENOENT") throw new Error(`${file}: ${error.message}`); }
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) throw new Error(`${file}: expected an object`);
   if (settings.requireApproval !== undefined && typeof settings.requireApproval !== "boolean") throw new Error(`${file}: requireApproval must be a boolean`);

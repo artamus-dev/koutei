@@ -337,10 +337,11 @@ Commit repository workflow policy in `.koutei/settings.json` at the Git root. Fo
 }
 ```
 
+The installer globally ignores `.koutei/`; use `git add -f .koutei/settings.json` to commit this policy file. Approval waivers take effect only when `requireApproval: false` is present in both the checkout and the PR's base commit. A PR that introduces the setting still needs approval or the user's explicit one-off waiver. The waiter fetches the base commit from `origin` if it is not available locally and stops if that fails.
+
 `completion` accepts `staging` (default) or `merge`. `requireApproval` defaults to `true`; set it to `false` to merge without an approving review. Checks must still be green and nonempty, the PR must be ready and conflict-free, and requested changes still block it. Merges remain pinned to the checked head. The dashboard shows **Approval not required**, including when an older head was approved.
 
 Missing settings keep the defaults. Invalid JSON or invalid values stop the waiter before any merge. `COMPLETION` overrides the completion setting; the old `Completion:` line in `AGENTS.md` remains a fallback when the JSON completion setting is absent. A user's explicit one-off waiver still uses `wait-pr.sh --no-approval` and does not change repository policy.
-
 
 All optional, set as environment variables (for example in `~/.zshrc`):
 
