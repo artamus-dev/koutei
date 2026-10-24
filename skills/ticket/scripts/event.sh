@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 const [dir, usageModule, ticket, stage, status, ...rest] = process.argv.slice(2);
-const e = { ts: new Date().toISOString(), ticket, stage, status };
+const e = { worktree: process.cwd(), ts: new Date().toISOString(), ticket, stage, status };
 const sessionId = process.env.TICKET_AGENT_SESSION_ID || process.env.CODEX_SESSION_ID;
 if (sessionId) e.sessionId = sessionId;
 if (process.env.TICKET_AGENT_MODEL) e.model = process.env.TICKET_AGENT_MODEL;

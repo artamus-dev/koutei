@@ -320,7 +320,7 @@ npm run demo               # same UI with clearly fake sample tickets; one ticke
 - **Clear**: confirms how many tickets will be archived; Cancel changes nothing. Confirm moves current `.jsonl` event files into a dated directory under `~/.koutei/archives/` (or `$KOUTEI_HOME/archives/`) and empties the live board without reloading. New events, even for the same ticket ID, start fresh histories. Clear shares the workflow's per-ticket locks; if a ticket is syncing, nothing moves and you can retry after sync finishes. If a filesystem error interrupts Clear, completed moves remain available in Archives; inspect both views before retrying.
 - **Archives**: browse each dated archive and open tickets in the same receipt, with stages, findings, PR, staging, event log and raw events. Archived details are read-only. In demo mode, Clear and archives affect memory only and reset when the demo server restarts.
 - **Local write protection**: `POST /api/clear` requires a matching Origin and Host on the loopback server and rejects cross-site requests. No CORS access is enabled; static and archive paths remain constrained. The dashboard does not approve, merge or release tickets.
-- **Bell**: switch on **Bell off → Bell on** in the top bar and a kitchen service bell rings whenever a ticket changes stage or status (at most once every 1.5 s, never on page load). The sound is synthesized in the browser with Web Audio, so there is no audio file or license. Browsers only allow sound after a click, so the button plays one ding to confirm. The setting is remembered.
+- **Bell**: switch on **Bell off → Bell on** in the top bar and a kitchen service bell rings for requests, failures and staging completion (at most once every 1.5 s, never on page load); enable **Bell for routine changes** to include other stage/status transitions. The sound is synthesized in the browser with Web Audio, so there is no audio file or license. Browsers only allow sound after a click, so the button plays one ding to confirm. The setting is remembered.
 
 ![Dashboard rail with the Needs you strip and a slip per ticket at each stage](docs/images/dashboard-rail.png)
 
@@ -372,13 +372,28 @@ The Codex cross-review is not exercised; the suite records it as skipped. `KEEP_
 
 ## Configuration
 
+Commit repository workflow policy in `.koutei/settings.json` at the Git root. For a solo repository that finishes at merge:
+
+```json
+{
+  "completion": "merge",
+  "requireApproval": false
+}
+```
+
+The installer globally ignores `.koutei/`; use `git add -f .koutei/settings.json` to commit this policy file. Approval waivers take effect only when `requireApproval: false` is present in both the checkout and the PR's base commit. A PR that introduces the setting still needs approval or the user's explicit one-off waiver. The waiter fetches the base commit from `origin` if it is not available locally and stops if that fails.
+
+`completion` accepts `staging` (default) or `merge`. `requireApproval` defaults to `true`; set it to `false` to merge without an approving review. Checks must still be green and nonempty, the PR must be ready and conflict-free, and requested changes still block it. Merges remain pinned to the checked head. The dashboard shows **Approval not required**, including when an older head was approved.
+
+Missing settings keep the defaults. Invalid JSON or invalid values stop the waiter before any merge. `COMPLETION` overrides the completion setting; the old `Completion:` line in `AGENTS.md` remains a fallback when the JSON completion setting is absent. A user's explicit one-off waiver still uses `wait-pr.sh --no-approval` and does not change repository policy.
+
 All optional, set as environment variables (for example in `~/.zshrc`):
 
 | Variable | Default | Used by | Purpose |
 |---|---|---|---|
 | `KOUTEI_HOME` | `~/.koutei` | `event.sh`, dashboard | Where events are written and read |
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
-| `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides a repo's `Completion:` line in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
+| `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides `.koutei/settings.json`, then legacy `Completion:` in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
 | `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` (or a channel ID like `C0CBSSUEUHJ`) line in a repo's AGENTS.md overrides it per repo |
 | `CHAT_PROVIDER` | first configured | `chat.mjs`, `notify.sh`, review duty | `slack`, `slack-webhook`, `teams`, `stdout` or `none` |
@@ -421,7 +436,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 - **CodeRabbit says it couldn't recognize the Git remote.** Install the CodeRabbit GitHub app on the repo's org, or accept the free CLI allowance.
 - **`wait-pr.sh` sits at `ci=pending` forever.** Jenkins isn't publishing checks for the PR head. Check the GitHub Checks plugin and the multibranch job.
 - **`wait-staging.sh` exits 2 with `missing`.** No check run on the merge commit matches `STAGING_CHECK`. Run `gh api repos/<owner>/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'` to see the actual names.
-- **`review=none` and you work alone.** Tell the agent the PR may merge on green CI alone; it passes `--no-approval`.
+- **`review=none` and you work alone.** Set `requireApproval: false` in `.koutei/settings.json`, or tell the agent to waive approval once with `--no-approval`. Requested changes still block merging.
 - **Tag builds.** A pre-release tag starts any Jenkins job that builds tags, and any remaining GitHub workflow that triggers on `v*` tags.
 - **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.koutei/review-duty/state.json`).
 - **Slack `not_in_channel` or `missing_scope`.** Invite the bot to the channel, and add `channels:history` (`groups:history` for private channels) and `chat:write`.
@@ -441,3 +456,11 @@ export TICKET_AGENT_USAGE='{"input_tokens":100,"cache_read_input_tokens":400,"ca
 ```
 
 Both examples produce 1,200 total tokens. Cached reads and cache writes are included in displayed input, never added twice. Refresh the snapshot before recording an event. Repeated snapshots replace the current session's counts; resumed sessions add their own counts. Unknown usage displays Unavailable. Runtime usage must be supplied by the agent or host; the dashboard does not scan private transcripts or infer reasoning settings from the model name. See [Codex JSON output](https://developers.openai.com/codex/noninteractive) and [Claude programmatic output](https://code.claude.com/docs/en/headless).
+
+### Recovery, alerts, search and timing
+
+- **Resume:** live receipts offer Copy resume prompt and a selectable fallback. It includes the recorded worktree, branch, session, issue/PR, last completed step and next action. Older events without a worktree say it is unavailable.
+- **Agent health:** `node skills/ticket/scripts/heartbeat.mjs <ticket> <agent-pid>` runs as a background helper with the original `TICKET_AGENT_SESSION_ID` or `CODEX_SESSION_ID`. It pulses every 30 seconds; after 90 seconds the receipt and slip say Heartbeat overdue. Process exit records Agent disconnected. Completion, session replacement or Clear stops the helper. Legacy tickets say Heartbeat unavailable. This measures process liveness, not productive work.
+- **Alerts:** Bell and Desktop are independently opt-in. Requests (including independent answers/approvals), failures and staging completion alert by default; routine bell transitions have a separate checkbox. Desktop requires browser permission; clicking a notification opens the ticket. Initial history and unchanged reloads stay quiet.
+- **Search:** open Archives to search current tickets and all dated histories together by ID, title, PR, branch or detail. The status, type and repo filters apply there too, including Blocked (human or external wait), Failed and Done. Duplicate ticket IDs retain separate dated receipts.
+- **Where time goes:** each receipt summarizes implementation, cross-review, human/review wait, deployment and other recorded intervals. Retries and status changes count once; completed-step gaps are excluded. Archived timing freezes at archive time. These are elapsed workflow intervals, not billed hours or token usage.
