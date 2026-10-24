@@ -1,5 +1,5 @@
 <!--
-Title: conventional commit style, e.g. "feat(payments): retry failed card captures" (feat, fix, refactor, perf, docs, test, chore, spike).
+Title: "type(scope): subject (KEY-123)" - conventional type (feat, fix, refactor, perf, docs, test, chore, ci, build, spike), ticket last, never in the scope. e.g. "feat(payments): retry failed card captures (KO-12)".
 Keep the PR to one logical change. Delete any section that truly does not apply, rather than leaving it empty.
 -->
 

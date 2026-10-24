@@ -13,6 +13,7 @@ It also works the other side of review: **review duty** watches for PRs you are 
 - [Usage](#usage)
 - [Review duty](#review-duty)
 - [Chat: Slack, Teams](#chat-slack-teams)
+- [Conventions](#conventions)
 - [GitHub Issues](#github-issues)
 - [Dashboard](#dashboard)
 - [Tests](#tests)
@@ -246,6 +247,49 @@ node skills/ticket/scripts/chat.mjs notify "Ready to test in staging: PAY-412"
 node skills/ticket/scripts/chat.mjs reply <pr-url> "Status update"    # threads on Slack
 ```
 
+### Get a Slack bot token
+
+Only needed for headless runs (review duty, launchd, scripts) and thread replies outside an agent session. Agent sessions can use their Slack connector instead.
+
+1. Open <https://api.slack.com/apps>, **Create New App**, **From scratch**, pick the workspace.
+2. **OAuth & Permissions**, **Bot Token Scopes**: add `chat:write` and `channels:history` (`groups:history` for a private channel).
+3. **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-...`).
+4. In the review channel run `/invite @your-app`.
+5. Get the channel ID: channel name, **View channel details**, bottom of the **About** tab. It is also the last URL segment, e.g. `C0CBSSUEUHJ` in `.../archives/C0CBSSUEUHJ`.
+6. Keep the token in the environment of whatever runs the scripts (shell profile, or the launchd plist), never in the repo or a file. Put the non-secret settings in `~/.koutei/.env` (`$KOUTEI_HOME/.env`; start from [`.env.example`](.env.example)). `chat.mjs` and review duty load it; real environment variables win:
+
+```sh
+# ~/.koutei/.env
+SLACK_CHANNEL_ID=C0CBSSUEUHJ
+SLACK_USER_ID=U0123ABCD
+```
+
+```sh
+export SLACK_BOT_TOKEN=xoxb-...
+node skills/ticket/scripts/chat.mjs provider   # prints: slack
+```
+
+`SLACK_USER_ID` is your member ID (profile, **...**, **Copy member ID**); review duty needs it.
+
+## Conventions
+
+Rules for commits, branches and PRs are in the repo's `AGENTS.md`, which both Claude and Codex read. `scripts/check-conventions.mjs` enforces them, and `.github/workflows/conventions.yml` runs it on every PR (including title edits).
+
+| Item | Rule | Example |
+|---|---|---|
+| Commit | `type(scope): subject`; no ticket in the scope | `fix(dashboard): clamp empty log` |
+| Branch | `<type>/<slug>` | `feat/koutei-12-slack-channel` |
+| PR title | commit style, ticket key last in parentheses | `feat(dashboard): add archive view (KO-14)` |
+| PR body | `.github/pull_request_template.md`: filled Summary and a `Ticket: KO-14` line | |
+
+Types: feat, fix, refactor, perf, docs, test, chore, ci, build, spike. Squash merge keeps the PR title, so GitHub appends `(#PR)` after the ticket. Check locally:
+
+```sh
+node scripts/check-conventions.mjs --title "feat(x): y (KO-1)" --branch feat/x --commits origin/main..HEAD
+```
+
+The review request goes to the channel named by `Review channel:` in `AGENTS.md` (here `C0CBSSUEUHJ`), through the agent's Slack connector first, then `chat.mjs`.
+
 ## GitHub Issues
 
 Fetch an issue from the target repository with authenticated GitHub CLI:
@@ -336,7 +380,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
 | `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides a repo's `Completion:` line in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
-| `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` line in a repo's AGENTS.md overrides it per repo |
+| `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` (or a channel ID like `C0CBSSUEUHJ`) line in a repo's AGENTS.md overrides it per repo |
 | `CHAT_PROVIDER` | first configured | `chat.mjs`, `notify.sh`, review duty | `slack`, `slack-webhook`, `teams`, `stdout` or `none` |
 | `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID` | unset | `chat.mjs` (slack) | Bot token (`channels:history`, `chat:write`) and the review channel's ID |
 | `SLACK_USER_ID` | unset | review duty | Your Slack member ID; messages tagging it become review requests |
