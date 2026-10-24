@@ -1,0 +1,41 @@
+# Background monitoring
+
+From the target checkout, with `gh` authenticated and chat configured:
+
+```sh
+node <kit>/skills/ticket/scripts/waiters.mjs start <ticket> pr <pr-url> --merge
+node <kit>/skills/ticket/scripts/waiters.mjs start <ticket> staging <merge-sha>
+node <kit>/skills/ticket/scripts/waiters.mjs status
+node <kit>/skills/ticket/scripts/waiters.mjs resume
+```
+
+Omit `--merge` for readiness monitoring. `--no-approval` requires explicit user authorization. Jobs save the checkout, target and flags under `$KOUTEI_HOME/waiters` (default `~/.koutei/waiters`). No credentials are saved. Logs sit beside job files. Keep the checkout until monitoring finishes. Failures stop with `needs`; fix them, then run `start` again. Timeouts retry after one minute. `resume` restarts pending jobs; a PID lock prevents duplicate workers.
+
+Terminal closure leaves workers running. After reboot run `resume`, or use launchd on macOS. Save the following as `~/Library/LaunchAgents/com.koutei.waiters.plist`, replacing absolute paths with installed locations:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.koutei.waiters</string>
+  <key>ProgramArguments</key><array>
+    <string>/opt/homebrew/bin/node</string>
+    <string>/Users/YOU/projects/koutei/skills/ticket/scripts/waiters.mjs</string>
+    <string>resume</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>300</integer>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>KOUTEI_HOME</key><string>/Users/YOU/.koutei</string>
+  </dict>
+  <key>StandardOutPath</key><string>/Users/YOU/Library/Logs/koutei-waiters.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOU/Library/Logs/koutei-waiters-error.log</string>
+</dict></plist>
+```
+
+Load with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.koutei.waiters.plist`. Configure chat credentials in the launch environment using your existing secret management; launchd does not load shell startup files. Keep `KOUTEI_HOME` consistent. Windows uses Git Bash by default; `KOUTEI_BASH` overrides its path. Windows/Linux can run `resume` from their existing login/task scheduler.
+
+Workers preserve approval and CI gates, merge completion and saved staging skips. After merge they start staging unless skipped or completion is merge. Chat notifications are best effort; errors stay in logs. Resume the ticket in the agent to close issues, perform staging testing and clean up worktrees.
+
+To stop, terminate the PID in the job's `.json.lock/pid` and its waiter child, then mark its job JSON `state` as `needs` before the next scheduled resume. Never remove a live lock. If a crash leaves a lock without a PID file, verify no worker runs before removing that specific lock and resuming.

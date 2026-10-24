@@ -24,12 +24,7 @@ deadline=$(( $(date +%s) + timeout * 60 ))
 ev wait "Waiting for a check matching /$re/i on ${sha:0:7}"
 
 while :; do
-  read -r status url <<< "$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '
-    [ .check_runs[] | select(.name | test("'"$re"'"; "i")) ]
-    | if length == 0 then "missing -"
-      elif any(.[]; .status == "completed" and (.conclusion | test("failure|cancelled|timed_out|action_required"))) then "failed \(first(.[] | select(.status == "completed" and (.conclusion | test("failure|cancelled|timed_out|action_required")))).details_url)"
-      elif all(.[]; .status == "completed") then "deployed \(.[0].details_url)"
-      else "pending \(.[0].details_url)" end')"
+  read -r status url <<< "$(node "$here/staging.mjs" "$repo" "$sha" "$re")"
 
   echo "$(date '+%H:%M:%S') staging=$status" >&2
   case $status in

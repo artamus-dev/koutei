@@ -69,6 +69,9 @@ export function fold(events) {
       byTicket.set(e.ticket, t);
     }
     for (const k of META) if (e[k]) t[k] = e[k];
+    if (Array.isArray(e.data?.dependencies) && typeof e.data.blocked === 'boolean') {
+      t.dependencies = e.data.dependencies.filter(d => d && !d.merged && typeof d.url === 'string');
+    }
     if (typeof e.sessionId === "string" && e.sessionId.trim() && e.sessionId !== t.sessionId) {
       delete t.heartbeat;
       delete t.model;
@@ -120,6 +123,7 @@ export function fold(events) {
     const needsDetail = [
       ...(t.status === "needs" ? [t.detail || "Waiting on you"] : []),
       ...requests.map((r) => `${r.kind === "answer" ? "Answer" : "Approval"}: ${r.detail}`),
+      ...(t.dependencies?.length ? [`Blocked: depends on ${t.dependencies.map(d => d.url).join(', ')}`] : []),
     ].join(" · ");
     return {
       ...t,
@@ -128,7 +132,7 @@ export function fold(events) {
       path: PATHS[t.type],
       stageStart: cur?.start || t.created,
       done: t.stage === "done" && t.status === "ok",
-      needsYou: t.status === "needs" || requests.length > 0,
+      needsYou: t.status === "needs" || requests.length > 0 || !!t.dependencies?.length,
       findings: t.stages.review?.data?.findings || [],
       prState: t.stages.merge?.data || null,
       stagingUrl: t.stages.staging?.status === "ok" ? t.stages.staging.link : "",
@@ -159,6 +163,22 @@ export function fmtDur(ms) {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ${String(m % 60).padStart(2, "0")}m`;
   return `${Math.floor(h / 24)}d ${h % 24}h`;
+}
+
+export function summarize(tickets) {
+  const reported = tickets.filter(t => t.usage);
+  return {
+    tickets: tickets.length, reported: reported.length,
+    tokens: reported.reduce((sum, t) => sum + t.usage.total, 0),
+    stages: STAGES.filter(key => key !== 'done').map(key => {
+      const values = tickets.flatMap(t => {
+        const s = t.stages[key];
+        return s?.end && s.status !== 'skip' ? [elapsed(s)] : [];
+      }).filter(ms => Number.isFinite(ms) && ms >= 0).sort((a, b) => a - b);
+      const middle = Math.floor(values.length / 2);
+      return { key, count: values.length, median: values.length ? (values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2) : null, p90: values.length ? values[Math.ceil(values.length * .9) - 1] : null };
+    }),
+  };
 }
 
 // Process liveness is independent of workflow progress.

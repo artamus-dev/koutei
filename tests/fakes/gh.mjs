@@ -116,6 +116,8 @@ function main() {
   if (group === "api") {
     const p = argv[1] || "";
     let m;
+    if (/^repos\/[^/]+\/[^/]+$/.test(p)) return emit({ default_branch: 'main' });
+    if (p.includes('/compare/')) return emit([{ status: 'identical', commits: [] }]);
     if (p === "user") return emit({ login: state.me || "me" });
     if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/reviews\/(\d+)\/dismissals$/))) {
       (state.dismissed ||= []).push({ pr: Number(m[1]), review: Number(m[2]), fields: Object.fromEntries(fields) });
