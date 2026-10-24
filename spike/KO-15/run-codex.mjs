@@ -20,16 +20,18 @@ const results = [];
 for (const mode of process.argv.slice(3).length ? process.argv.slice(3) : ["allow", "deny", "ask", "reply"]) {
   assert(["allow", "deny", "ask", "reply", "clean"].includes(mode), `Unknown mode: ${mode}`);
   const log = join(scratch, `${mode}.jsonl`);
-  const decision = join(scratch, `${mode}.decision`);
-  const reply = join(scratch, `${mode}.reply`);
-  writeFileSync(decision, mode);
-  if (mode === "reply") writeFileSync(reply, "Reply with exactly KO15_REPLY_RECEIVED. Do not use tools.");
+  const decision = join(scratch, `${mode}-{session_id}.decision.json`);
+  const reply = join(scratch, `${mode}-{session_id}.reply.json`);
   const hooks = Object.fromEntries((mode === "clean" ? ["SessionStart", "UserPromptSubmit", "Stop"]
     : ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"])
     .map((event) => [event, [{ hooks: [handler("log-hook.mjs")] }]]));
   if (mode === "reply") hooks.Stop[0].hooks.push(handler("stop-reply-hook.mjs"));
   else if (mode !== "clean") hooks.PreToolUse.push({ matcher: "Bash", hooks: [handler("gate-hook.mjs")] });
   const env = { ...process.env, HOOK_LOG: log, DECISION_FILE: decision, REPLY_FILE: reply };
+  delete env.DECISION_VALUE;
+  delete env.REPLY_TEXT;
+  if (mode === "reply") env.REPLY_TEXT = "Reply with exactly KO15_REPLY_RECEIVED. Do not use tools.";
+  else if (mode !== "clean") env.DECISION_VALUE = mode;
   let authLink;
   if (mode === "clean") {
     const isolatedConfig = join(scratch, "codex");
@@ -66,16 +68,18 @@ for (const mode of process.argv.slice(3).length ? process.argv.slice(3) : ["allo
     assert(!/hook: .*Failed/.test(output), "clean logger has failed hooks");
     assert(output.includes("KO15_CLEAN_OK"), "clean model response missing");
   } else if (mode === "reply") {
-    assert(existsSync(`${reply}.consumed`), "reply not consumed");
+    const sessionId = events.find((event) => event.hook_event_name === "SessionStart")?.session_id;
+    assert(sessionId && existsSync(reply.replace("{session_id}", sessionId) + ".consumed"), "reply not consumed");
     assert(output.includes("KO15_REPLY_RECEIVED"), "reply not followed");
     assert(names.filter((name) => name === "Stop").length >= 2, "no continuation");
   } else {
     assert(events.some((event) => event.hook_event_name === "PreToolUse" && event.tool_name === "Bash"), `${mode}: no shell attempt`);
     if (mode === "deny") assert(output.includes("dashboard reply: deny"), "deny reason missing");
   }
-  const passed = mode === "clean" || mode === "reply" || postShell === (mode === "deny" ? 0 : 1);
+  const passed = mode === "clean" || mode === "reply" || postShell === (mode === "allow" ? 1 : 0);
   results.push({ mode, exitCode: run.status, events: names, postShell, passed });
   console.log(`${mode}: ${passed ? "passed" : "shell execution blocked; inspect capture"}`);
 }
 const resultName = results.length === 1 ? `codex-rerun-${results[0].mode}-results.json` : "codex-rerun-results.json";
 writeFileSync(join(evidence, resultName), JSON.stringify({ cli: "0.164.0", model: "gpt-6-luna", results }, null, 2) + "\n");
+process.exitCode = results.every((result) => result.passed) ? 0 : 1;

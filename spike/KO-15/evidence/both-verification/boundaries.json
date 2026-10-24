@@ -10,26 +10,35 @@
     },
     {
       "check": "decision invalid",
-      "actual": "ask"
+      "actual": "deny"
+    },
+    {
+      "check": "decision ",
+      "actual": "deny"
     },
     {
       "check": "decision missing",
-      "actual": "ask"
+      "actual": "deny"
     },
     {
-      "check": "session/cwd binding",
-      "actual": "same decision accepted for another session outside a ticket worktree",
-      "acceptance": "missing"
+      "check": "decision session/cwd/tool binding and one-time use",
+      "actual": "mismatches denied; matching decision consumed once",
+      "acceptance": "passed"
     },
     {
-      "check": "reply reason/label/consume",
-      "actual": "block reason labels untrusted text; second invocation has no reply",
-      "acceptance": "proof passed"
+      "check": "reply session binding/one-time use",
+      "actual": "mismatched session ignored; matching reply consumed once",
+      "acceptance": "passed"
     },
     {
-      "check": "reply bound/session/cwd",
-      "actual": "accepted 100001-character reply for another session outside ticket cwd; reason length 100040",
-      "acceptance": "missing"
+      "check": "reply size bound",
+      "actual": "100001-character reply rejected without forwarding contents",
+      "acceptance": "passed"
+    },
+    {
+      "check": "SessionStart fixture seeding",
+      "actual": "session-bound decision and reply records consumed by their handlers",
+      "acceptance": "passed"
     },
     {
       "check": "Host/Origin rejection",

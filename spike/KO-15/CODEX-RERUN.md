@@ -94,8 +94,9 @@ resolve the shell policy rejection. No global config or hook files were changed.
 Captures contain stdout followed by stderr, not an interleaved timeline.
 Each mode has a capture and event log under `evidence/codex-rerun-*`;
 `codex-rerun-results.json` records checks, including incomplete execution proofs
-as `passed: false`. Runner exit zero means capture checks completed, not that all
-experiments passed. Temporary decision/reply files remain outside the repository.
+as `passed: false`; the runner exits nonzero if any requested mode fails its
+acceptance check. It writes the captures and result file before setting that exit
+status. Temporary decision/reply files remain outside the repository.
 
 No dashboard UI round trip, interactive PermissionRequest, PostToolUse success,
 or cross-platform run was verified. This remains a throwaway spike, not a

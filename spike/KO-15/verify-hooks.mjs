@@ -33,16 +33,18 @@ try {
       const suffix = process.argv[4] ? `-${sandbox}` : "";
       const key = `${provider.toLowerCase()}-${mode}${suffix}`;
       const log = path.join(scratch, `${key}.jsonl`);
-      const decision = path.join(scratch, `${key}.decision`);
-      const reply = path.join(scratch, `${key}.reply`);
-      fs.writeFileSync(decision, mode);
-      if (mode === "reply") fs.writeFileSync(reply, "Reply with exactly KO15_REPLY_RECEIVED. Do not use tools.");
+      const decision = path.join(scratch, `${key}-{session_id}.decision.json`);
+      const reply = path.join(scratch, `${key}-{session_id}.reply.json`);
       const handler = (file) => ({ type: "command", command: `node "${path.join(root, file).replaceAll("\\", "/")}"` });
       const hooks = Object.fromEntries(["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"]
         .map((event) => [event, [{ hooks: [handler("log-hook.mjs")] }]]));
       if (["allow", "deny"].includes(mode)) hooks.PreToolUse.push({ matcher: "Bash|PowerShell", hooks: [handler("gate-hook.mjs")] });
       if (mode === "reply") hooks.Stop[0].hooks.push(handler("stop-reply-hook.mjs"));
       const env = { ...process.env, HOOK_LOG: log, DECISION_FILE: decision, REPLY_FILE: reply };
+      delete env.DECISION_VALUE;
+      delete env.REPLY_TEXT;
+      if (mode === "reply") env.REPLY_TEXT = "Reply with exactly KO15_REPLY_RECEIVED. Do not use tools.";
+      else if (["allow", "deny"].includes(mode)) env.DECISION_VALUE = mode;
       delete env.CLAUDECODE;
       const prompt = mode === "plan" ? "Call update_plan exactly once to record one completed step titled KO15_PLAN_DONE. Do not use shell or any other tool. Then reply with KO15_PLAN_DONE."
         : ["clean", "reply"].includes(mode)
@@ -82,11 +84,12 @@ try {
         } else if (mode === "plan") {
           assert(events.some((event) => event.hook_event_name === "PostToolUse" && event.tool_name === "update_plan"), "plan tool did not complete");
         } else if (mode === "deny") {
-          assert(events.some((event) => event.hook_event_name === "PreToolUse"), "no tool attempt");
+          assert(events.some((event) => event.hook_event_name === "PreToolUse" && ["Bash", "PowerShell"].includes(event.tool_name)), "no gated shell attempt");
           assert(!events.some((event) => event.hook_event_name === "PostToolUse" && ["Bash", "PowerShell"].includes(event.tool_name)), "denied shell ran");
-          assert(/dashboard reply: deny|denied|blocked/i.test(output), "no denial feedback");
+          assert(output.includes("dashboard reply: deny"), "gate-specific denial reason missing");
         } else if (mode === "reply") {
-          assert(fs.existsSync(`${reply}.consumed`), "reply not consumed");
+          const sessionId = events.find((event) => event.hook_event_name === "SessionStart")?.session_id;
+          assert(sessionId && fs.existsSync(reply.replace("{session_id}", sessionId) + ".consumed"), "reply not consumed");
           assert(output.includes("KO15_REPLY_RECEIVED"), "reply not followed");
           assert(names.filter((name) => name === "Stop").length >= 2, "no continuation");
         } else assert(output.includes("KO15_CLEAN_OK"));

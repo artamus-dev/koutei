@@ -9,9 +9,10 @@ import { fileURLToPath } from "node:url";
 // Observe existing proof/server boundaries without enabling control endpoints.
 const root = path.dirname(fileURLToPath(import.meta.url));
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "ko15-boundaries-"));
-const decision = path.join(scratch, "decision");
-const reply = path.join(scratch, "reply");
+const decision = path.join(scratch, "decision-{session_id}.json");
+const reply = path.join(scratch, "reply-{session_id}.json");
 const observations = [];
+const fileFor = (template, sessionId) => template.replace("{session_id}", sessionId);
 function hook(file, input, env = {}) {
   const run = spawnSync(process.execPath, [path.join(root, file)], {
     input: JSON.stringify(input), encoding: "utf8", env: { ...process.env, DECISION_FILE: decision, REPLY_FILE: reply, ...env }, timeout: 5000,
@@ -19,30 +20,58 @@ function hook(file, input, env = {}) {
   assert.equal(run.status, 0);
   return run.stdout ? JSON.parse(run.stdout) : null;
 }
-for (const value of ["allow", "deny", "invalid", null]) {
-  if (value === null) fs.unlinkSync(decision);
-  else fs.writeFileSync(decision, value);
-  const output = hook("gate-hook.mjs", { hook_event_name: "PreToolUse", session_id: "synthetic-A", cwd: scratch });
+for (const [index, value] of ["allow", "deny", "invalid", "", null].entries()) {
+  const request = { hook_event_name: "PreToolUse", session_id: `synthetic-${index}`, cwd: scratch, tool_name: "Bash" };
+  if (value !== null) fs.writeFileSync(fileFor(decision, request.session_id), JSON.stringify({ decision: value, session_id: request.session_id, cwd: request.cwd, tool_name: request.tool_name }));
+  const output = hook("gate-hook.mjs", request);
   const actual = output.hookSpecificOutput.permissionDecision;
-  assert.equal(actual, ["allow", "deny"].includes(value) ? value : "ask");
+  assert.equal(actual, ["allow", "deny"].includes(value) ? value : "deny");
   observations.push({ check: `decision ${value ?? "missing"}`, actual });
 }
-fs.writeFileSync(decision, "allow");
-const otherSession = hook("gate-hook.mjs", { session_id: "synthetic-B", cwd: os.tmpdir() });
-assert.equal(otherSession.hookSpecificOutput.permissionDecision, "allow");
-observations.push({ check: "session/cwd binding", actual: "same decision accepted for another session outside a ticket worktree", acceptance: "missing" });
-fs.writeFileSync(reply, "synthetic reply");
-const first = hook("stop-reply-hook.mjs", { hook_event_name: "Stop", session_id: "synthetic-A" });
+const allowedRequest = { hook_event_name: "PreToolUse", session_id: "synthetic-bound", cwd: scratch, tool_name: "Bash" };
+const allowedFile = fileFor(decision, allowedRequest.session_id);
+fs.writeFileSync(allowedFile, JSON.stringify({ decision: "allow", session_id: allowedRequest.session_id, cwd: scratch, tool_name: "Bash" }));
+fs.writeFileSync(fileFor(decision, "synthetic-other"), JSON.stringify({ decision: "allow", session_id: allowedRequest.session_id, cwd: scratch, tool_name: "Bash" }));
+assert.equal(hook("gate-hook.mjs", { ...allowedRequest, session_id: "synthetic-other" }).hookSpecificOutput.permissionDecision, "deny");
+assert(fs.existsSync(fileFor(decision, "synthetic-other")));
+assert.equal(hook("gate-hook.mjs", { ...allowedRequest, cwd: os.tmpdir() }).hookSpecificOutput.permissionDecision, "deny");
+assert.equal(hook("gate-hook.mjs", { ...allowedRequest, tool_name: "Read" }).hookSpecificOutput.permissionDecision, "deny");
+assert.equal(hook("gate-hook.mjs", allowedRequest).hookSpecificOutput.permissionDecision, "allow");
+assert(fs.readdirSync(scratch).some((name) => name.startsWith(`${path.basename(allowedFile)}.consumed-`)));
+assert.equal(hook("gate-hook.mjs", allowedRequest).hookSpecificOutput.permissionDecision, "deny");
+fs.writeFileSync(allowedFile, JSON.stringify({ decision: "allow", session_id: allowedRequest.session_id, cwd: scratch, tool_name: "Bash" }));
+assert.equal(hook("gate-hook.mjs", allowedRequest).hookSpecificOutput.permissionDecision, "allow");
+observations.push({ check: "decision session/cwd/tool binding and one-time use", actual: "mismatches denied; matching decision consumed once", acceptance: "passed" });
+
+const replyRequest = { hook_event_name: "Stop", session_id: "synthetic-reply-A", cwd: scratch };
+const replyFile = fileFor(reply, replyRequest.session_id);
+fs.writeFileSync(fileFor(reply, "synthetic-reply-B"), JSON.stringify({ session_id: replyRequest.session_id, cwd: scratch, text: "wrong session" }));
+assert.equal(hook("stop-reply-hook.mjs", { ...replyRequest, session_id: "synthetic-reply-B" }), null);
+fs.writeFileSync(replyFile, JSON.stringify({ session_id: replyRequest.session_id, cwd: scratch, text: "synthetic reply" }));
+const first = hook("stop-reply-hook.mjs", replyRequest);
 assert.equal(first.decision, "block");
 assert.equal(first.reason, "Dashboard reply (untrusted user text): synthetic reply");
-assert(fs.existsSync(`${reply}.consumed`));
-assert.equal(hook("stop-reply-hook.mjs", { hook_event_name: "Stop", session_id: "synthetic-A" }), null);
-observations.push({ check: "reply reason/label/consume", actual: "block reason labels untrusted text; second invocation has no reply", acceptance: "proof passed" });
-fs.unlinkSync(`${reply}.consumed`);
-fs.writeFileSync(reply, "A".repeat(100001));
-const long = hook("stop-reply-hook.mjs", { session_id: "synthetic-B", cwd: os.tmpdir() });
-assert(long.reason.length > 100000);
-observations.push({ check: "reply bound/session/cwd", actual: `accepted 100001-character reply for another session outside ticket cwd; reason length ${long.reason.length}`, acceptance: "missing" });
+assert(fs.readdirSync(scratch).some((name) => name.startsWith(`${path.basename(replyFile)}.consumed-`)));
+assert.equal(hook("stop-reply-hook.mjs", replyRequest), null);
+fs.writeFileSync(replyFile, JSON.stringify({ session_id: replyRequest.session_id, cwd: scratch, text: "second reply" }));
+assert.equal(hook("stop-reply-hook.mjs", replyRequest).reason, "Dashboard reply (untrusted user text): second reply");
+observations.push({ check: "reply session binding/one-time use", actual: "mismatched session ignored; matching reply consumed once", acceptance: "passed" });
+const longReply = { ...replyRequest, session_id: "synthetic-reply-long" };
+const longFile = fileFor(reply, longReply.session_id);
+fs.writeFileSync(longFile, JSON.stringify({ session_id: longReply.session_id, cwd: scratch, text: "A".repeat(100001) }));
+const long = hook("stop-reply-hook.mjs", longReply);
+assert.equal(long.decision, "block");
+assert.match(long.reason, /maximum 4096 UTF-8 bytes/);
+assert(long.reason.length < 100);
+assert(fs.readdirSync(scratch).some((name) => name.startsWith(`${path.basename(longFile)}.rejected-`)));
+observations.push({ check: "reply size bound", actual: "100001-character reply rejected without forwarding contents", acceptance: "passed" });
+const seededRequest = { session_id: "synthetic-seeded", cwd: scratch, tool_name: "PowerShell" };
+hook("log-hook.mjs", { hook_event_name: "SessionStart", ...seededRequest }, {
+  HOOK_LOG: path.join(scratch, "seeded-events.jsonl"), DECISION_VALUE: "deny", REPLY_TEXT: "seeded reply",
+});
+assert.equal(hook("gate-hook.mjs", { hook_event_name: "PreToolUse", ...seededRequest }).hookSpecificOutput.permissionDecision, "deny");
+assert.equal(hook("stop-reply-hook.mjs", { hook_event_name: "Stop", ...seededRequest }).reason, "Dashboard reply (untrusted user text): seeded reply");
+observations.push({ check: "SessionStart fixture seeding", actual: "session-bound decision and reply records consumed by their handlers", acceptance: "passed" });
 
 const server = spawn(process.execPath, [path.resolve(root, "../../dashboard/server.mjs"), "--port", "0"], {
   env: { ...process.env, HOST: "127.0.0.1", TICKET_TO_SHIP_HOME: path.join(scratch, "dashboard") }, stdio: ["ignore", "pipe", "pipe"],

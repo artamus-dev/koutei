@@ -21,7 +21,7 @@ reset at **4:30 AM Asia/Manila**. Fresh Claude tool execution and Stop continuat
 are therefore **blocked**, not verified passes and not demonstrated product defects.
 
 The actual hook-to-stage adapter and dashboard control endpoints do not exist.
-Session-bound tokens, reply bounds, and Host/Origin enforcement are missing.
+Session-bound tokens and Host/Origin enforcement are missing.
 The security assessment is **do not enable the proof as a production gate**.
 
 ## Provider verification
@@ -80,7 +80,7 @@ They do not by themselves satisfy the adapter criteria for either provider.
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| PreToolUse reads a dashboard-written decision | **File proof only** | Shared handler reads allow/deny from DECISION_FILE; no dashboard writer or end-to-end control flow exists. |
+| PreToolUse reads a dashboard-written decision | **Session-scoped file proof only** | Handler requires a per-session JSON record `{decision, session_id, cwd, tool_name}`, consumes it once, and denies missing/invalid/mismatched decisions. No dashboard writer or end-to-end control flow exists. |
 | Loopback only | **Default only; not enforced** | server.mjs defaults to 127.0.0.1, but HOST can override it. Verification server was explicitly pinned to loopback. |
 | Host and Origin checks | **Missing** | GET /api/events returned 200 with a hostile Host, hostile Origin, and both together. |
 | Per-session token file with 0600 permissions | **Missing** | No control token creation or validation exists; there is no token artifact whose permissions can pass this check. Windows ACL equivalence was not tested. |
@@ -93,30 +93,28 @@ server exposes no mutation flow. The Host/Origin finding concerns missing
 defence before a control endpoint is added; a 200 response does not establish
 browser cross-origin readability. No permissive CORS response was observed.
 
-The proof also accepts the same decision for synthetic session B after it was
-written for session A. The handler does not bind the decision to session, tool,
-request, or cwd. Missing and invalid decision values become `ask`.
-Codex's [hook reference](https://learn.chatgpt.com/docs/hooks) says PreToolUse
-`ask` is unsupported and does not block the tool. Therefore that default is not
-a fail-closed approval gate. The missing-decision behavior was checked directly;
-its documented Codex consequence was not separately exercised live.
+The original proof accepted session A's decision from synthetic session B, and
+mapped missing/invalid values to `ask`. The handler now requires a per-session
+JSON file whose session, cwd, and tool match the PreToolUse event; a matching
+decision is consumed once. Missing, invalid, mismatched, and reused decisions
+return `deny`. The boundary script exercises these cases directly. A dashboard
+writer and end-to-end approval flow remain unimplemented.
 
 ## Acceptance criteria: dashboard free-text reply
 
 | Criterion | Result | Evidence |
 | --- | --- | --- |
-| Stop delivers reply as block reason | **File primitive proven** | Direct output has decision:block; earlier Claude and fresh Codex continuation proofs. No dashboard writer exists. |
-| Bounded length | **Fails** | A 100,001-character synthetic reply was accepted and produced a 100,040-character reason. |
+| Stop delivers reply as block reason | **File primitive proven** | Handler requires `{session_id, cwd, text}` in a per-session file; earlier Claude and fresh Codex continuation proofs remain historical/live harness evidence. No dashboard writer exists. |
+| Bounded length | **Passes in the handler proof** | Replies are limited to 4,096 UTF-8 bytes; the boundary script confirms a 100,001-character reply is rejected without forwarding its contents. |
 | Untrusted-text labelling | **Passes in proof** | Exact prefix: `Dashboard reply (untrusted user text):`. |
-| Security review before enabling | **Not ready to enable** | This assessment found unbounded input and absent session/authentication/HTTP controls. Production integration remains disabled. |
+| Security review before enabling | **Not ready to enable** | Reply input is bounded and session/cwd scoped, but dashboard authentication and HTTP controls are still missing. Production integration remains disabled. |
 
-The direct test also verifies one-time consumption: the file is renamed to
-.consumed and the next invocation has no reply. This is not a concurrency or
-replay-security guarantee. Another synthetic session outside ticket cwd can
-consume the reply. The label alone does not isolate the text from model
-instructions or provide authorisation.
+The direct test verifies session/cwd binding, one-time consumption, and that
+oversized replies are moved to `.rejected` with only a bounded generic reason.
+The untrusted-text label does not isolate reply content from model instructions
+or provide authorisation.
 
-All 13 direct boundary observations are saved in
+All 15 direct boundary observations are saved in
 [boundaries.json](evidence/both-verification/boundaries.json). Passing the
 observation script means its measurements matched current behavior; it does
 **not** mean the missing security acceptance criteria passed.
@@ -137,10 +135,12 @@ from the available captures; per-hook stderr was not recovered. No global hook
 configuration was edited.
 
 Queue delivery is verified for a running interactive Codex session. The earlier
-immediate exec attempt failed before persistence with `no rollout found`.
-The new test waits for UserPromptSubmit and an existing rollout, then receives
-a successful queue acknowledgement, but the exec process still exits without
-processing that message. Treat interactive and exec delivery as distinct modes.
+immediate exec attempt failed before persistence with `no rollout found`. The
+persisted exec-queue capture below predates the latest verifier change. The
+current `verify-exec-queue.mjs` records child state when it receives the matching
+queue acknowledgement, but that live harness has not been rerun. Queue
+acceptance still does not establish delivery; treat interactive and exec
+delivery as distinct modes.
 
 ## Checks and reproducibility
 
@@ -148,7 +148,7 @@ processing that message. Treat interactive and exec delivery as distinct modes.
 - Fresh provider matrix: Claude's four runs quota-blocked; Codex clean/deny/reply
   pass; workspace-write allow blocked by policy. Targeted full-access allow and
   deny subsequently pass.
-- Direct proof/server boundary checks: **13 observations asserted**.
+- Direct proof/server boundary checks: **15 observations asserted**.
 - New verification scripts pass `node --check`; whitespace checks pass.
 - Captures contain synthetic data. No real PR creation, repository write from
   the model, dashboard control enablement, deployment, or global-config fix ran.
