@@ -33,7 +33,7 @@ After the first workflow event, start one heartbeat helper in a host-managed bac
 
 ### GitHub issue completion
 
-Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.
+Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a lowercase filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.
 
 The dashboard tracks workflow stages; GitHub Issues track open/closed state. After `staging ok`, `done ok` for spikes and investigations, or `done ok` with `completion=merge` (repo set to `Completion: merge`), run `node <skill>/scripts/issue.mjs <issue-url> --close`. It reads the current state, closes an open issue, then re-reads to verify closure. Report failures as pending and retry on resume. Feature/bug `done ok` without `completion=merge`, failed staging and skipped staging leave the issue unchanged. On resume, reconcile the latest successful completion checkpoint instead of replaying older events.
 
@@ -123,7 +123,7 @@ For classified UI work only, invoke the `impeccable` skill before building or ch
 - **bug**: reproduce first. Write a test that fails for the reported reason, find the root cause (grep every caller of the function you change), fix it there, and keep that test. The failing-then-passing run is the PR evidence.
 - **spike**: time-box it (default 2 hours of work unless the ticket says otherwise). Build only enough to answer the ticket's question, then go directly to **Spike report** below. Keep the prototype local: no push, PR, or review request.
 
-Commit with conventional messages. Stage files by name.
+Commit with conventional messages (`type(scope): subject`, no ticket in the scope). Stage files by name.
 
 ## Spike report
 
@@ -166,7 +166,7 @@ Open every image you capture and check that it actually shows the criterion.
 
 ## 5. Pull request
 
-Push the branch. Write the body with the first that exists: the `pr` skill (Summary, Evidence, Merge Danger; keep any sections the repo's own template requires), the repo's `.github/pull_request_template.md`, or this skill's `templates/pull_request_template.md`. Always include:
+The title is a conventional commit, `type(scope): subject`; the ticket lives only in the body's `Ticket:` line. Push the branch. Write the body with the first that exists: the `pr` skill (Summary, Evidence, Merge Danger; keep any sections the repo's own template requires), the repo's `.github/pull_request_template.md`, or this skill's `templates/pull_request_template.md`. Always include:
 
 ```
 Ticket: <id + link>
@@ -178,8 +178,10 @@ UI work: yes | no — <classification reason>
 For UI work, also include `UI guidance: impeccable guided the UI` when invoked, or `UI guidance: impeccable unavailable; continued without it` for the fallback. Keep these lines even when using an external PR skill or repository template. Non-UI PRs need no UI guidance line.
 
 ```sh
-gh pr create --draft --base <base> --title "<conventional title>" --body-file <file>
+gh pr create --draft --base <base> --title "<type(scope): subject>" --body-file <file>
 ```
+
+When the repo has `scripts/check-conventions.mjs`, run it first and fix every error it prints: `node scripts/check-conventions.mjs --title "<title>" --branch <branch> --body-file <file> --commits origin/<base>..HEAD`.
 
 For automatic evidence upload, use `KOUTEI_EVIDENCE_UPLOAD=1 node <skill>/scripts/evidence.mjs <sanitized-files...>` only when the user opted in. It stores files on the orphan `koutei-evidence` branch and prints Markdown links. Public repos also require `KOUTEI_PUBLIC_EVIDENCE=1`. Inspect for private data first; uploads persist in Git history. Append links to the PR body and verify they load for reviewers before marking ready.
 

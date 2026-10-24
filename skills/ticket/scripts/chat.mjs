@@ -8,7 +8,14 @@
 //   chat.mjs notify "<text>"            exit 0 posted, 3 no provider configured
 //   chat.mjs reply <pr-url> "<text>"    reply in the thread that mentions <pr-url>, else post top-level
 //   chat.mjs provider                   print the resolved provider
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
+
+// Non-secret settings (CHAT_PROVIDER, SLACK_CHANNEL_ID, SLACK_USER_ID, ...) may live in $KOUTEI_HOME/.env; real environment variables win.
+const envFile = path.join(process.env.KOUTEI_HOME || path.join(os.homedir(), ".koutei"), ".env");
+if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 const SLACK_API = (env) => (env.SLACK_API_URL || "https://slack.com/api").replace(/\/$/, "");
 
