@@ -839,6 +839,14 @@ T("prerelease refuses when a check failed on the default branch", (t) => {
   assert.equal(readState(ctx).releases, undefined);
 });
 
+T("prerelease refuses when a check requires action on the default branch", (t) => {
+  const { ctx, clone } = releaseRepo(t, { checks: [[run("deploy", "completed", "action_required")]] });
+  const r = sh(ctx, PRERELEASE, ["--yes"], { cwd: clone });
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /Refusing: failed checks on main@\w+: deploy/);
+  assert.equal(readState(ctx).releases, undefined);
+});
+
 T("prerelease stops when nothing is new since the last tag", (t) => {
   const { ctx, clone } = releaseRepo(t, { commits: [] });
   const r = sh(ctx, PRERELEASE, ["--yes"], { cwd: clone });
@@ -1086,7 +1094,8 @@ RT("review duty auto-approves a trivial clean PR with green CI, bound to the rev
 
 RT("review duty never approves with P1/P2 findings, sensitive paths, failing CI or auto-approve off", async (t) => {
   const ctx = mkCtx(t);
-  prRepo(ctx, [{ n: 11 }, { n: 12, file: ".github/workflows/ci.yml" }, { n: 13, pr: { statusCheckRollup: [check("build", "COMPLETED", "FAILURE")] } }]);
+  prRepo(ctx, [{ n: 11 }, { n: 12, file: ".github/workflows/ci.yml" }, { n: 13, pr: { statusCheckRollup: [check("build", "COMPLETED", "FAILURE")] } },
+    ...[".koutei/settings.json", "pyproject.toml", "requirements.txt", "Cargo.toml", "build.gradle.kts"].map((file, i) => ({ n: 30 + i, file }))]);
   // The fake reviewer returns one review per run, so PR 11 (with a P2) runs on its own first.
   let r = await duty(ctx, { FAKE_REVIEW: JSON.stringify({ verdict: "fix", notes: "", findings: [finding("P2", 2)] }) }, ["--pr", `https://github.com/${REPO}/pull/11`]);
   assert.equal(r.code, 0, r.stderr);
@@ -1097,6 +1106,10 @@ RT("review duty never approves with P1/P2 findings, sensitive paths, failing CI 
   assert.match(byPr[11].body, /1 P1\/P2 finding\(s\)/);
   assert.match(byPr[12].body, /touches sensitive paths: \.github\/workflows\/ci\.yml/);
   assert.match(byPr[13].body, /CI is failing/);
+  for (const n of [30, 31, 32, 33, 34]) {
+    assert.equal(byPr[n].event, "COMMENT", `${n} changes configuration and must not be auto-approved`);
+    assert.match(byPr[n].body, /touches sensitive paths/);
+  }
 
   const off = mkCtx(t);
   prRepo(off, [{ n: 14 }]);
@@ -1123,6 +1136,17 @@ RT("review duty waits for pending CI on a trivial PR, then approves once it is g
   assert.deepEqual(readState(ctx).postedReviews.map((x) => x.event), ["APPROVE"]);
 });
 
+RT("review duty does not approve on an all-skipped or all-neutral CI rollup", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 26, pr: { statusCheckRollup: [check("build", "COMPLETED", "SKIPPED")] } },
+    { n: 27, pr: { statusCheckRollup: [check("lint", "COMPLETED", "NEUTRAL")] } }]);
+  const r = await duty(ctx, { FAKE_REVIEW: CLEAN, REVIEW_CI_WAIT_MIN: "0" });
+  assert.equal(r.code, 0, r.stderr);
+  const posted = Object.fromEntries(readState(ctx).postedReviews.map((x) => [x.pr, x]));
+  assert.equal(posted[26].event, "COMMENT");
+  assert.equal(posted[27].event, "COMMENT");
+});
+
 RT("review duty does not approve when the head moves after the review", async (t) => {
   const ctx = mkCtx(t);
   const st = prRepo(ctx, [{ n: 10 }]);
@@ -1146,6 +1170,25 @@ RT("review duty posts nothing when a reviewer fails, and gives up after three at
   assert.equal(readState(ctx).postedReviews, undefined);
   assert.equal(dutyState(ctx).prs["acme/app#15"].status, "failed");
   assert.match(fs.readFileSync(`${s.out}.osa`, "utf8"), /Review duty gave up on https:\/\/github\.com\/acme\/app\/pull\/15/);
+});
+
+RT("review duty removes cached reviewer output before a rerun", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 28 }]);
+  const url = st.prs[28].url;
+  let r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  const state = dutyState(ctx);
+  const entry = state.prs["acme/app#28"];
+  entry.review = null;
+  entry.status = "queued";
+  fs.writeFileSync(path.join(ctx.home, "review-duty", "state.json"), JSON.stringify(state));
+
+  r = await duty(ctx, { FAKE_REVIEW_EXIT: "2" }, ["--pr", url]);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /review incomplete \(exit 2\)/);
+  assert.equal(readState(ctx).postedReviews.length, 1, "failed rerun cannot post the cached approval");
+  assert.equal(dutyState(ctx).prs["acme/app#28"].review, null);
 });
 
 RT("review duty treats a Slack message that tags me as a review request", async (t) => {
@@ -1214,6 +1257,54 @@ RT("review duty withdraws its auto-approval when a new head is not trivial", asy
   assert.equal(after.dismissed.length, 1);
   assert.equal(after.dismissed[0].review, 1, "the earlier approval is dismissed");
   assert.match(after.dismissed[0].fields.message, /AI auto-approval withdrawn/);
+});
+
+RT("review duty retries a failed review on a new head without using cached verdict or files", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 24 }]);
+  const oldHead = st.prs[24].headRefOid;
+  let r = await duty(ctx, { FAKE_REVIEW: JSON.stringify({ verdict: "fix", notes: "old", findings: [finding("P2", 2, "old finding")] }) });
+  assert.equal(r.code, 0, r.stderr);
+
+  git(ctx, st.cloneDir, "checkout", "-q", "pr24");
+  const head = commit(ctx, st.cloneDir, "src/big.js", "feat: much bigger");
+  git(ctx, st.cloneDir, "push", "-q", "origin", "HEAD:refs/pull/24/head");
+  const s = readState(ctx);
+  Object.assign(s.prs[24], { headRefOid: head, additions: 400 });
+  writeState(ctx, s);
+  r = await duty(ctx, { FAKE_REVIEW_EXIT: "2" });
+  assert.equal(r.code, 1);
+  assert.equal(dutyState(ctx).prs["acme/app#24"].review, null);
+  assert.deepEqual(dutyState(ctx).prs["acme/app#24"].files, []);
+
+  r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  const after = readState(ctx);
+  assert.deepEqual(after.postedReviews.map((x) => [x.event, x.commit_id]), [["COMMENT", oldHead], ["COMMENT", head]]);
+  assert.doesNotMatch(after.postedReviews[1].body, /old finding|old/);
+  assert.ok(fs.existsSync(path.join(ctx.home, "review-duty", "runs", `acme__app-24-${head.slice(0, 7)}`, "reviewed.json")), "reviewer reran on the new head");
+});
+
+RT("review duty polls saved autoapprovals after they leave search results", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 25 }]);
+  let r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).postedReviews[0].event, "APPROVE");
+
+  git(ctx, st.cloneDir, "checkout", "-q", "pr25");
+  const head = commit(ctx, st.cloneDir, "src/big.js", "feat: much bigger");
+  git(ctx, st.cloneDir, "push", "-q", "origin", "HEAD:refs/pull/25/head");
+  const s = readState(ctx);
+  Object.assign(s.prs[25], { headRefOid: head, additions: 400 });
+  s.searchItems = [];
+  writeState(ctx, s);
+  r = await duty(ctx, { FAKE_REVIEW: CLEAN });
+  assert.equal(r.code, 0, r.stderr);
+  const after = readState(ctx);
+  assert.deepEqual(after.postedReviews.map((x) => [x.event, x.commit_id]), [["APPROVE", st.prs[25].headRefOid], ["COMMENT", head]]);
+  assert.equal(after.dismissed.length, 1);
+  assert.equal(after.dismissed[0].review, 1);
 });
 
 RT("review duty ignores Slack links to other hosts or non-PR urls without losing the rest", async (t) => {

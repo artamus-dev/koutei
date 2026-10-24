@@ -44,6 +44,21 @@ test('staging accepts a deploy on an intermediate descendant, never on divergent
   for (const conclusion of ['skipped', 'neutral', null]) assert.equal(checkState([{ name: 'deploy', status: 'completed', conclusion }], /deploy/).status, 'pending');
 });
 
+test('staging recovers failed or pending checks only from the newest eligible descendant', () => {
+  const failed = [{ name: 'deploy-staging', status: 'completed', conclusion: 'failure', details_url: 'https://ci.test/failed' }];
+  const success = [{ name: 'deploy-staging', status: 'completed', conclusion: 'success', details_url: 'https://ci.test/recovered' }];
+  const makeApi = ({ descendantRuns = success, ancestry = 'ahead' } = {}) => endpoint => {
+    if (endpoint.endsWith('/check-runs?per_page=100')) return { check_runs: endpoint.includes('/merge/') ? failed : descendantRuns };
+    if (endpoint.endsWith('/acme/app')) return { default_branch: 'main' };
+    if (endpoint.endsWith('/commits/main')) return { sha: 'newest' };
+    if (endpoint.includes('/compare/')) return endpoint.includes('?') ? [{ status: 'ahead', commits: [{ sha: 'fixed' }, { sha: 'newest' }] }] : { status: ancestry };
+    throw new Error(`Unexpected API call: ${endpoint}`);
+  };
+  assert.deepEqual(staging('acme/app', 'merge', /deploy/i, makeApi()), { status: 'deployed', url: 'https://ci.test/recovered' });
+  assert.equal(staging('acme/app', 'merge', /deploy/i, makeApi({ descendantRuns: [] })).status, 'failed');
+  assert.equal(staging('acme/app', 'merge', /deploy/i, makeApi({ ancestry: 'diverged' })).status, 'failed');
+});
+
 test('Jenkins retries persist across sessions, wait for stale API results, and stop after another failure', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koutei-retries-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -69,6 +84,19 @@ test('dependencies deduplicate refs and require a merged PR rather than a closed
   state = 'MERGED';
   assert.equal(dependencies('1', run).blocked, false);
   assert.equal(dependencies('1', run).base, null);
+});
+
+test('dependencies find short issue references in the dependency repository and deduplicate search results', () => {
+  const searches = [];
+  const run = args => {
+    if (args[0] === 'issue') return JSON.stringify({ url: 'https://github.com/acme/other/issues/1', body: 'Depends on #2' });
+    searches.push(args[args.indexOf('--search') + 1]);
+    return JSON.stringify([{ url: 'https://github.com/acme/other/pull/20', state: 'OPEN', headRefName: 'feat/dependency', headRepositoryOwner: { login: 'acme' }, body: 'Fixes #2' }]);
+  };
+  const result = dependencies('1', run);
+  assert.deepEqual(searches, ['https://github.com/acme/other/issues/2 in:body', '#2 in:body']);
+  assert.deepEqual(result.dependencies, [{ url: 'https://github.com/acme/other/issues/2', merged: false, pr: 'https://github.com/acme/other/pull/20', branch: 'feat/dependency' }]);
+  assert.equal(result.blocked, true);
 });
 
 test('dependency blockers persist while implementing and clear after a fresh merged result', () => {

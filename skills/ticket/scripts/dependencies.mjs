@@ -22,7 +22,8 @@ export function dependencies(ticket, run = runGh) {
   const items = refs.map(url => {
     const depRepo = new URL(url).pathname.split('/').slice(1, 3).join('/');
     const number = Number(url.split('/').at(-1));
-    const prs = read(['pr', 'list', '-R', depRepo, '--state', 'all', '--search', `${url} in:body`, '--limit', '100', '--json', 'url,state,headRefName,headRepositoryOwner,closingIssuesReferences,body']);
+    const searches = [`${url} in:body`, `#${number} in:body`];
+    const prs = [...new Map(searches.flatMap(search => read(['pr', 'list', '-R', depRepo, '--state', 'all', '--search', search, '--limit', '100', '--json', 'url,state,headRefName,headRepositoryOwner,closingIssuesReferences,body'])).map(pr => [pr.url, pr])).values()];
     const linked = prs.filter(pr => pr.closingIssuesReferences?.some(i => i.url === url) || new RegExp(`(?:Refs|Closes|Fixes|Resolves)\\s+(?:${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|#${number}(?!\\d))`, 'i').test(pr.body || ''));
     const merged = linked.find(p => p.state === 'MERGED');
     const open = linked.filter(p => p.state === 'OPEN');

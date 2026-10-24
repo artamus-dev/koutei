@@ -42,6 +42,17 @@ if (process.env.TICKET_AGENT_USAGE) {
   } catch (error) { console.error(`event.sh: usage unavailable: ${error.message}`); }
 }
 const file = path.join(dir, ticket.replace(/[^A-Za-z0-9._-]/g, "_") + ".jsonl");
-fs.appendFileSync(file, JSON.stringify(e) + "\n");
+const lock = file + ".event-lock";
+let acquired = false;
+for (let attempt = 0; attempt < 20; attempt++) {
+  try { fs.mkdirSync(lock); acquired = true; break; }
+  catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    if (attempt < 19) await new Promise(resolve => setTimeout(resolve, 25));
+  }
+}
+if (!acquired) throw new Error("event log is busy");
+try { fs.appendFileSync(file, JSON.stringify(e) + "\n"); }
+finally { fs.rmdirSync(lock); }
 JS
 exit 0

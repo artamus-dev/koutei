@@ -114,7 +114,7 @@ function main() {
     return out(`https://github.com/${repo}/releases/tag/${tag}\n`);
   }
   if (group === "api") {
-    const p = argv[1] || "";
+    const p = argv.find((arg) => /^repos\/|^search\/|^user$/.test(arg)) || "";
     let m;
     if (/^repos\/[^/]+\/[^/]+$/.test(p)) return emit({ default_branch: 'main' });
     if (p.includes('/compare/')) return emit([{ status: 'identical', commits: [] }]);
@@ -135,7 +135,15 @@ function main() {
       const id = state.postedReviews.length;
       return emit({ id, html_url: `https://github.com/${repoOf()}/pull/${m[1]}#pullrequestreview-${id}` });
     }
-    if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews/))) return emit(polled()?.reviews || []);
+    if ((m = p.match(/^repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews/))) {
+      const reviews = polled()?.reviews || [];
+      if (argv.includes("--paginate") && argv.includes("--slurp")) {
+        const pages = [];
+        for (let i = 0; i < reviews.length || i === 0; i += 100) pages.push(reviews.slice(i, i + 100));
+        return emit(pages);
+      }
+      return emit(reviews);
+    }
     if ((m = p.match(/^repos\/[^/]+\/[^/]+\/commits\/[^/]+\/check-runs/))) {
       const runs = state.checkRunsSequence || [];
       const i = Math.min(state.checkRunsIndex ?? 0, Math.max(0, runs.length - 1));
