@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-23T16:29:49.913Z",
+  "generatedAt": "2026-10-24T00:01:50.292Z",
   "title": "Design System: koutei",
   "extensions": {
     "colorMeta": {
@@ -546,6 +546,14 @@
       "description": "Ai with kinari text: Retry, message-slip actions, copy session.",
       "html": "<button class=\"ds-btn\">Retry</button>",
       "css": ".ds-btn{height:34px;padding:0 14px;border:0;border-radius:4px;background:#12223a;color:#eee7d7;font:400 .9375rem/1 \"Zen Kaku Gothic New\",\"Segoe UI Variable Text\",system-ui,sans-serif;cursor:pointer}.ds-btn:focus-visible{outline:2px solid #12223a;outline-offset:2px}.ds-btn:disabled{opacity:.6;cursor:wait}"
+    },
+    {
+      "name": "Archives",
+      "kind": "custom",
+      "refersTo": "archives-panel",
+      "description": "Dated archive sections of ticket-id buttons that open a read-only receipt.",
+      "html": "<section class=\"ds-archives\"><h2>Archived tickets</h2><section><h3>10/23/2026, 6:40:00 PM</h3><ul><li><button type=\"button\">DEMO-101</button></li><li><button type=\"button\">DEMO-102</button></li><li><button type=\"button\" disabled>DEMO-103</button></li></ul></section></section>",
+      "css": ".ds-archives { padding: 20px; background: var(--paper, #f8f4ec); color: var(--ink, #12223a); border-radius: 8px; box-shadow: 0 1px 1px rgb(18 34 58 / .06), 0 3px 8px rgb(18 34 58 / .09); font-family: \"Zen Kaku Gothic New\", system-ui, sans-serif; } .ds-archives h2 { margin: 0 0 16px; font: 700 1.0625rem/1.2 \"Zen Kaku Gothic New\", system-ui, sans-serif; } .ds-archives h3 { margin: 0 0 8px; font: 600 .875rem/1.4 \"IBM Plex Mono\", ui-monospace, monospace; color: color-mix(in oklch, #12223a 78%, #f8f4ec); } .ds-archives ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; } .ds-archives button { min-height: 34px; padding: 6px 12px; border: 0; border-radius: 4px; background: #e2d9c5; color: #12223a; font: 600 .9375rem/1.2 \"IBM Plex Mono\", ui-monospace, monospace; cursor: pointer; transition: background-color 120ms ease-out; } .ds-archives button:hover { background: color-mix(in oklch, #e2d9c5 80%, #12223a); } .ds-archives button:focus-visible { outline: 2px solid #12223a; outline-offset: 2px; } .ds-archives button:disabled { opacity: .6; cursor: wait; }"
     }
   ],
   "narrative": {

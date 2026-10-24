@@ -231,6 +231,23 @@ components:
     typography: "{typography.label}"
     rounded: "{rounded.slip}"
     padding: "2px 6px"
+  button-copy:
+    backgroundColor: "{colors.ai}"
+    textColor: "{colors.kinari}"
+    rounded: "{rounded.control}"
+    height: "32px"
+    padding: "0 12px"
+  archives-panel:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ai}"
+    rounded: "{rounded.panel}"
+    padding: "20px"
+  archive-ticket:
+    backgroundColor: "{colors.wall}"
+    textColor: "{colors.ai}"
+    rounded: "{rounded.control}"
+    height: "34px"
+    padding: "6px 12px"
 ---
 
 # Design System: koutei
@@ -274,6 +291,7 @@ Warm undyed cloth and paper dyed in a single indigo family, with one ochre for t
 - **Paper** (paper): every slip, the receipt, the list sheet, the update list, message slips, the gate popover.
 - **Signal tints** (tint-fresh, tint-aging, tint-late): chip and stamp grounds for fresh/working, aging/warn and late/fail.
 - **Scroll** (scroll): scrollbar thumbs.
+- **Kinari on ai**: top-bar chrome is kinari laid over ai at fixed strengths, never a new colour: 8% for the search field and segmented trays, 12% for segment hover, 14% for the kbd hint, 16% for counts and the station chip, 24% for field and select borders. Dyed heads use the same idea with a translucent count chip that always pushes away from the head text: white 35% under the dip-10 text of dips 1 to 4, dip-10 30% under the white text of dips 5 to 10.
 
 ### The Dip Ramp
 dip-1 (palest, classify) through dip-10 (done) is the aizome ramp: the brand board's nine dips plus dip-10 for done. Station heads, the rail-slip top band and done/current progress notches take the dip of their stage by index; station bodies stay wall and only carry the dip down to the slips they hold. Heads 1 to 4 set text in dip-10; heads 5 to 10 in white. dip-4 is mid-tone, so kinari fails AA on it and the deepest dip passes. dip-6 also serves as the fresh/ok/working indigo and dip-2 as the live dot; dip-8 and dip-9 are kon and ai.
@@ -316,7 +334,7 @@ dip-1 (palest, classify) through dip-10 (done) is the aizome ramp: the brand boa
 
 ## Layout
 
-A sticky 56px ai top bar, then a 16px-gutter main column: Recent updates (when present), the Needs-you tray (a horizontal row of 280px slips on wall), then the work area switched by Rail/List tabs.
+A sticky 56px ai top bar, then a 16px-gutter main column: Recent updates (when present), the Needs-you tray (a horizontal row of 280px slips on wall), then the work area switched by Rail/List tabs. A one-line muted history status sits between the bar and the main column (16px gutter) when Clear or Archives has something to report. Opening Archives replaces the tray and the work area with the archives panel until it is closed.
 
 The rail is a CSS grid: row 1 holds the dyed station heads over a kon bar, row 2 the station bodies on wall. Populated stations are 200px columns; empty stations collapse to a narrow column with a count and a vertical label. Slips stack with 12px gaps; the rail scrolls horizontally inside an 8px-radius frame. The list is a sticky-header table (min 1080px) on a paper sheet.
 
@@ -347,13 +365,13 @@ Slips, stamps and tags are nearly square (3px); buttons, message slips and the a
 ## Components
 
 ### Top bar
-Ai, sticky, wrapping flex with 8px/14px gaps. Wordmark (the 工程 stacked-steps mark in kinari, "koutei" sans 500, kanji in Mincho), live dot (dip-2 when live; ochre dot and text when pending or offline), search (kinari 8% fill, 24% border, 6px radius, `/` kbd hint), filters, selects on kon, demo badge (dashed kinari outline, never ochre), Rail/List tabs and the bell toggle pushed right. Focus outlines switch to kinari.
+Ai, sticky, wrapping flex with 8px/14px gaps. Wordmark (the 工程 stacked-steps mark in kinari, "koutei" sans 500, kanji in Mincho), live dot (dip-2 when live; ochre dot and text when pending or offline), search (kinari 8% fill, 24% border, 6px radius, `/` kbd hint), filters, selects on kon, demo badge (dashed kinari outline, never ochre), Rail/List tabs, the bell toggle ("Bell on" / "Bell off"), and a History segment (Archives, Clear) pushed right. Clear is the only write action: it confirms the ticket count, reads "Archiving…" while running, and stays disabled with no tickets. Focus outlines switch to kinari.
 
 ### Segmented filters
 A kinari-8% tray (4px padding, 6px radius) of 28px buttons at 500. Hover kinari 12%; selected inverts to kinari fill with ai text. The Needs you segment carries a solid ochre count.
 
 ### Station head
-Dyed in its stage's dip, 46px, uppercase label (underlined 2px when it is the active station filter), count pill on a translucent chip, help icon button opening the gate popover. A hot station washes 18% toward white. First and last heads carry the rail's 8px top corners.
+Dyed in its stage's dip, 46px, uppercase label (underlined 2px when it is the active station filter), count pill on a translucent chip, 32px help icon button opening the gate popover. A hot station washes 18% away from its text: toward white on dips 1 to 4, toward dip-10 on dips 5 to 10, so the label and count keep AA contrast. First and last heads carry the rail's 8px top corners.
 
 ### Rail slip
 Paper, 3px radius, slip-rest shadow, a 3px top band in its station's dip, a kon clip above the band, dashed perforation at the bottom. Lines: id (mono 600) + timer chip; title (2 lines); status stamp then a 2-line detail; foot (uppercase type label + mono repo, muted). Needs-you slips swap the dip band for ochre. Selected: 2px ai outline. Hover: 1px rise to slip lift (120ms).
@@ -372,7 +390,10 @@ Appears on slips, in the list Status column, and as the receipt's "Now at <stati
 Round, mono 600 0.8125rem. Fresh (dip-6 on tint-fresh), aging (ochre ink on tint-aging), late (red on tint-late), neutral ink 8% otherwise. PR pills use the same pairs as ok/warn/bad with a 14px icon. Severity tags (P1 red, P2 ochre ink) are 3px-radius mono.
 
 ### Receipt
-Paper panel. Mono id, close button, title, meta row, figures (At station, Lead time, Now at with the stamp), the ochre ask block, dashed tear line, then stage lines: status icon, mono stage, dotted leader, right-aligned time, detail indented 24px. The current stage row is tinted dip-1 at 45% on paper (ochre at 22% when the ticket needs you) with a 600 label; future stages are muted. Then findings, PR, staging, session and the collapsible log.
+Paper panel. Mono id, close button, title, meta row, figures (At station, Lead time, Now at with the stamp), the ochre ask block, dashed tear line, then stage lines: status icon, mono stage, dotted leader, right-aligned time, detail indented 24px. The current stage row is tinted dip-1 at 45% on paper (ochre at 22% when the ticket needs you) with a 600 label; future stages are muted. An Agent section follows the tear line when the ticket reports one: harness, model (mono), reasoning level, tokens (mono totals with a muted note on cached reads and cache writes), the session id as code, and a 32px ai "Copy session ID" button with a polite status line. Then findings, PR, staging and the collapsible log. Opened from Archives, the receipt is read-only: an "Archived · Read-only · <date>" note under the title, timers frozen at the archive date, no copy button, and a Raw events disclosure with the event JSON.
+
+### Archives
+A paper panel (8px radius, 20px padding, slip-rest shadow) in the main column. "Archived tickets" title, then one section per archive date: the date as a muted mono label, sections split by the dashed perforation, each a wrapping row of mono 600 ticket-id buttons on wall (4px radius, 34px tall, 6px 12px; hover darkens wall 20% toward ink). A button disables while its archive loads, then opens that ticket's read-only receipt. Empty state: "No archives yet. Clear moves the current board here."
 
 ### Progress notches
 One 7px-wide rect per stage at a 9px pitch. Done stages fill with their own dip; skipped stages ink 22%; future stages outlined ink 40%. The current notch stands taller (12px against 9px) with a 1.5px stroke: its own dip with an ai stroke when working, ochre with an ai stroke when needs-you, an indigo hatch (dip-6 on tint-fresh) stroked dip-6 when waiting, solid red stroked red when failing.

@@ -45,5 +45,21 @@ async (page) => {
   metadata = { sessionId: id, model: "example-model", harness: "Codex" };
   await page.reload();
   await receipt.getByText(id, { exact: true }).waitFor();
+  await page.unroute("**/api/events");
+  let review = "not_required";
+  await page.route("**/api/events", route => route.fulfill({ json: { events: [{
+    ts: "2026-10-23T12:00:00Z", ticket: "DEMO-SESSION", title: "Solo repository example",
+    stage: "merge", status: "wait", detail: "Waiting for checks",
+    data: { ci: "pending", review, mergeable: "MERGEABLE", draft: "false" },
+  }] } }));
+  await page.reload();
+  await receipt.getByText("Approval not required", { exact: true }).waitFor();
+  if (/No approval yet|Approval is stale|Waiting for an approving review/.test(await receipt.textContent())) throw new Error("Solo repository asks for approval");
+  review = "changes";
+  await page.reload();
+  await receipt.getByText("Changes requested", { exact: true }).waitFor();
+  review = "none";
+  await page.reload();
+  await receipt.getByText("No approval yet", { exact: true }).waitFor();
   return "Session display, exact copying, delayed success, failure, and legacy records passed";
 }

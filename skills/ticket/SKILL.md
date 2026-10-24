@@ -25,6 +25,12 @@ For token usage, export `TICKET_AGENT_USAGE` as the runtime's JSON usage object 
 - On the first event, pass `title= type= repo= url=`. On the PR step, pass `pr=<url>`.
 - Record `start` when a step begins, `ok` or `skip` when it ends, and `needs` whenever you stop for the user. Close with `done ok`.
 
+### Agent heartbeat and resume context
+
+After the first workflow event, start one heartbeat helper in a host-managed background process: `node <skill>/scripts/heartbeat.mjs <id> <agent-pid>`. Pass the actual agent process PID, not the shell running a single tool call. It requires the original session ID exported above. Keep the same shared home. If the host exposes neither PID nor session ID, leave heartbeat unavailable and report it; never invent either value. A pulse is recorded every 30 seconds; the dashboard marks it overdue after 90 seconds. The helper exits when the process disappears, the session changes, the ticket completes or its history is archived. Process liveness does not prove the agent is making progress.
+
+`event.sh` records its current working directory as `worktree`; run transitions from the ticket checkout. Include the concrete next action in `detail` when stopping or waiting. The receipt's Copy resume prompt combines that context with the branch, last completed step, blocker and links. Verify that recorded context on resume before continuing.
+
 ### GitHub issue completion
 
 Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.
@@ -213,11 +219,11 @@ Run it as a background command when the harness supports that, otherwise in a se
 - exit 1: read `gh pr checks` (follow the Jenkins details URL for logs), review threads and bot comments. Fix valid issues, push, rerun step 3 on the new commits, reply on the threads, restart the waiter.
 - exit 2: timed out waiting; report the state and restart when asked.
 - If the user said to stop before merge, drop `--merge` and report when the PR is ready.
-- GitHub does not let authors approve their own PRs. Pass `--no-approval` only when the user explicitly says the PR can merge on green CI alone.
+- GitHub does not let authors approve their own PRs. The waiter reads `requireApproval` from the repository's `.koutei/settings.json` (default `true`). A waiver requires `false` in both the checkout and the PR's base commit; a PR cannot waive its own approval by introducing the setting. Requested changes still block. Pass `--no-approval` only for the user's explicit one-off waiver. Never add or change repository policy merely to unblock this ticket.
 
 ## 8. Staging (feature, bug)
 
-Skip this step when `<skill>/scripts/completion.sh` prints `merge` (repo AGENTS.md has `Completion: merge`): `wait-pr.sh --merge` already records `done ok` at the merge.
+Skip this step when `<skill>/scripts/completion.sh` prints `merge` (`COMPLETION`, then `.koutei/settings.json` completion, then legacy `Completion:` in AGENTS.md, default `staging`): `wait-pr.sh --merge` already records `done ok` at the merge.
 
 ```sh
 TICKET=<id> <skill>/scripts/wait-staging.sh <merge-sha> --timeout 90

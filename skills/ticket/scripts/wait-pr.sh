@@ -38,6 +38,7 @@ merged() {
 pr=${1:?usage: wait-pr.sh <pr> [--merge] [--no-approval] [--timeout MINUTES]}
 shift
 merge=0 approval=1 timeout=120 interval=${POLL_SECONDS:-60}
+required=$(node "$here/settings.mjs" requireApproval)
 while [ $# -gt 0 ]; do
   case $1 in
     --merge) merge=1 ;;
@@ -47,6 +48,14 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+# A PR cannot introduce its own approval waiver; it must already exist on the base.
+if [ "$approval" = 1 ] && [ "$required" = false ]; then
+  base=$(gh pr view "$pr" --json baseRefOid --jq .baseRefOid)
+  git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --quiet origin "$base"
+  required=$(node "$here/settings.mjs" requireApproval "$base")
+  [ "$required" != false ] || approval=0
+fi
 
 url=$(gh pr view "$pr" --json url --jq .url)
 path=${url#https://*/}
@@ -73,6 +82,8 @@ while :; do
       elif any(.[]; .state == "APPROVED" and .commit_id == "'"$head"'") then "approved"
       elif any(.[]; .state == "APPROVED") then "stale"
       else "none" end')
+
+  if [ "$approval" = 0 ] && [ "$review" != changes ]; then review=not_required; fi
 
   echo "$(date '+%H:%M:%S') state=$state draft=$draft ci=$ci review=$review mergeable=$mergeable" >&2
 

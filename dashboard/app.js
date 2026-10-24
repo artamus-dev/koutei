@@ -1,4 +1,4 @@
-import { STAGES, STAGE_LABELS, STAGE_GATES, PATHS, TYPES, stageLabel, fold, timerLevel, elapsed, leadTime, fmtDur } from "./fold.js";
+import { STAGES, STAGE_LABELS, STAGE_GATES, PATHS, TYPES, stageLabel, fold, timerLevel, elapsed, leadTime, fmtDur, agentHealth, resumePrompt, ticketMatches, notificationReason, timeBreakdown } from "./fold.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -114,6 +114,15 @@ function timerEl(kind, t, { cls = "timer", stageKey, title, now = Date.now() } =
 }
 function refreshTimers() {
   const now = Date.now();
+  for (const el of document.querySelectorAll("[data-agent-health]")) {
+    const t = state.byId.get(el.dataset.agentHealth);
+    if (t) el.textContent = agentHealth(t, now);
+  }
+  const selected = state.archived ? state.archived.byId.get(state.selected) : state.byId.get(state.selected);
+  if (selected) {
+    const totals = timeBreakdown(selected, state.archived ? Date.parse(state.archived.date) : now);
+    for (const el of document.querySelectorAll("[data-time-key]")) el.textContent = totals[el.dataset.timeKey] ? fmtDur(totals[el.dataset.timeKey]) : "0m";
+  }
   for (const el of document.querySelectorAll("[data-timer]")) {
     const archived = state.archived && el.closest("#receipt");
     const t = archived ? state.archived.byId.get(el.dataset.id) : state.byId.get(el.dataset.id);
@@ -129,7 +138,7 @@ const state = {
   loaded: false, error: false, demo: false, home: "", tickets: [], byId: new Map(), live: null,
   q: "", status: "all", type: "all", repo: "all", station: "", view: "rail",
   sort: { key: "", dir: "asc" }, selected: "", showAllDone: false, logOpen: false,
-  archivesOpen: false, archives: [], archived: null, clearing: false,
+  archivesOpen: false, archives: [], archiveTickets: new Map(), archived: null, clearing: false,
 };
 let trigger = null; // { id, scope } of the element that opened the receipt
 let receiptSig = "";
@@ -144,18 +153,28 @@ async function loadArchives() {
     const res = await fetch("/api/archives");
     if (!res.ok) throw new Error();
     state.archives = (await res.json()).archives;
-    renderArchives();
+    const loaded = await Promise.all(state.archives.map(async archive => {
+      const response = await fetch(`/api/archives/${encodeURIComponent(archive.id)}`);
+      if (!response.ok) throw new Error();
+      return [archive.id, fold((await response.json()).events)];
+    }));
+    state.archiveTickets = new Map(loaded);
+    render();
   } catch { historyStatus("Could not load archives. Close Archives and open it to retry."); }
 }
 
 function renderArchives() {
-  $("#archives").replaceChildren(h("h2", { id: "archives-title" }, "Archived tickets"),
+  $("#archives").replaceChildren(h("h2", { id: "archives-title" }, "Search current tickets and archives"),
+    h("p", {}, "Search and filters above apply to every history. Archived receipts are read-only."),
+    h("h3", {}, "Current tickets"),
+    h("ul", {}, state.tickets.filter(t => matches(t)).map(t => h("li", {}, h("button", { type: "button", dataset: { ticket: t.id, scope: "archives" } }, `${t.id} · ${t.title || "Untitled ticket"}`)))),
     ...(!state.archives.length ? [h("p", {}, "No archives yet. Clear moves the current board here.")] : []),
-    ...state.archives.map(archive => h("section", {},
+    ...(!state.tickets.some(t => matches(t)) && ![...state.archiveTickets.values()].flat().some(t => matches(t)) ? [h("p", {}, "No tickets match these filters.")] : []),
+    ...state.archives.filter(archive => (state.archiveTickets.get(archive.id) || []).some(t => matches(t))).map(archive => h("section", {},
       h("h3", {}, new Date(archive.date).toLocaleString()),
       h("p", { class: "mono" }, usageSummary(archive.summary)),
-      h("ul", {}, archive.tickets.map(id => h("li", {}, h("button", {
-        type: "button", dataset: { archive: archive.id, archivedTicket: id },
+      h("ul", {}, (state.archiveTickets.get(archive.id) || []).filter(t => matches(t)).map(t => h("li", {}, h("button", {
+        type: "button", dataset: { archive: archive.id, archivedTicket: t.id },
         onclick: async (e) => {
           const button = e.currentTarget;
           button.disabled = true;
@@ -165,11 +184,11 @@ function renderArchives() {
             const tickets = fold((await res.json()).events);
             state.archived = { id: archive.id, date: archive.date, byId: new Map(tickets.map(t => [t.id, t])) };
             receiptSig = "";
-            openTicket(id, button);
+            openTicket(t.id, button);
           } catch { historyStatus("Could not open archived ticket. Try again."); }
           finally { button.disabled = false; }
         },
-      }, id)))))));
+      }, `${t.id} · ${t.title || "Untitled ticket"}${t.pr ? ` · ${t.pr}` : ""}`)))))));
 }
 
 async function clearBoard() {
@@ -196,15 +215,7 @@ async function clearBoard() {
 }
 
 function matches(t, skipStatus = false) {
-  if (state.type !== "all" && t.type !== state.type) return false;
-  if (state.repo !== "all" && t.repo !== state.repo) return false;
-  if (state.station && t.stage !== state.station) return false;
-  if (state.q && !`${t.id} ${t.title} ${t.repo} ${t.detail} ${t.needsDetail} ${t.branch}`.toLowerCase().includes(state.q.toLowerCase())) return false;
-  if (skipStatus) return true;
-  if (state.status === "needs") return t.needsYou;
-  if (state.status === "active") return !isDone(t);
-  if (state.status === "done") return isDone(t);
-  return true;
+  return ticketMatches(t, { ...state, status: skipStatus ? "all" : state.status });
 }
 
 /* Data */
@@ -231,6 +242,7 @@ async function load() {
 }
 
 /* Bell: synthesized with Web Audio, no audio files */
+const alerts = { on: localStorage.getItem("tts.desktop") === "on", routine: localStorage.getItem("tts.routine") === "on" };
 const bell = { on: localStorage.getItem("tts.bell") === "on", ctx: null, last: 0, seen: new Map() };
 
 // Sound is optional: a blocked or missing AudioContext must never break rendering.
@@ -263,8 +275,18 @@ function playDing() {
 
 // The first load only seeds; reloads after a reconnect ding for anything that moved while offline.
 function dingOnChange(next) {
-  const moved = state.loaded && next.some((t) => bell.seen.get(t.id) !== `${t.stage}:${t.status}`);
-  bell.seen = new Map(next.map((t) => [t.id, `${t.stage}:${t.status}`]));
+  const changed = state.loaded ? next.filter(t => bell.seen.get(t.id) !== `${t.stage}:${t.status}:${t.needsDetail}:${notificationReason(t)}`) : [];
+  const actionable = state.loaded ? next.filter(t => notificationReason(t) && notificationReason(t) !== notificationReason(state.byId.get(t.id) || {})) : [];
+  if (alerts.on && "Notification" in window && Notification.permission === "granted") {
+    for (const t of actionable) {
+      try {
+        const notification = new Notification(`${t.id} · ${stationOf(t)}`, { body: notificationReason(t), tag: t.id });
+        notification.onclick = () => { window.focus(); openTicket(t.id); notification.close(); };
+      } catch {}
+    }
+  }
+  const moved = alerts.routine ? changed.length : actionable.length;
+  bell.seen = new Map(next.map((t) => [t.id, `${t.stage}:${t.status}:${t.needsDetail}:${notificationReason(t)}`]));
   if (!moved || !bell.on || Date.now() - bell.last < 1500) return;
   bell.last = Date.now();
   ding();
@@ -374,6 +396,7 @@ function railSlip(t) {
   return slipBase(t, "rail", [
     h("span", { class: "slip-top" }, h("span", { class: "slip-id" }, t.id), timerEl("chip", t, { title: isDone(t) ? "Lead time" : "Time at this station" })),
     h("span", { class: "slip-title" }, t.title || "Untitled ticket"),
+    t.heartbeat && h("span", { class: "slip-detail", dataset: { agentHealth: t.id } }, agentHealth(t)),
     statusLine(t),
     h("span", { class: "slip-foot" }, h("span", { class: "type-label" }, TYPE_NAME[t.type]), t.repo && h("span", { class: "slip-repo" }, t.repo)),
   ]);
@@ -585,7 +608,7 @@ function updateControls() {
   $("#demo-badge").hidden = !state.demo;
   $("#banner").hidden = !state.error;
 
-  const repos = [...new Set(state.tickets.map((t) => t.repo).filter(Boolean))].sort();
+  const repos = [...new Set([...state.tickets, ...(state.archivesOpen ? [...state.archiveTickets.values()].flat() : [])].map((t) => t.repo).filter(Boolean))].sort();
   const sel = $("#f-repo");
   const have = [...sel.options].slice(1).map((o) => o.value);
   if (have.join("|") !== repos.join("|")) {
@@ -633,7 +656,8 @@ function prChips(p) {
   }
   const rv = String(p.review ?? "").toLowerCase();
   if (rv) {
-    if (rv === "approved") out.push(chip("ok", "check", "Approved"));
+    if (rv === "not_required") out.push(chip("", "minus", "Approval not required"));
+    else if (rv === "approved") out.push(chip("ok", "check", "Approved"));
     else if (rv === "stale") out.push(chip("warn", "alert", "Approval is stale"));
     else if (rv === "changes") out.push(chip("bad", "x", "Changes requested"));
     else out.push(chip("", "minus", rv === "none" ? "No approval yet" : `Review ${rv}`));
@@ -667,15 +691,16 @@ function receiptEl(t) {
   const rv = t.stages.review;
   const hasStaging = t.path.includes("staging") || t.stages.staging;
   const copyStatus = h("p", { class: "note", role: "status", "aria-live": "polite" });
+  const sessionCopyStatus = h("p", { class: "note", role: "status" });
   const copySession = async (e) => {
     const button = e.currentTarget;
     button.disabled = true;
-    copyStatus.textContent = "";
+    sessionCopyStatus.textContent = "";
     try {
       await navigator.clipboard.writeText(t.sessionId);
-      copyStatus.textContent = "Session ID copied";
+      sessionCopyStatus.textContent = "Session ID copied";
     } catch {
-      copyStatus.textContent = "Could not copy session ID. Try again.";
+      sessionCopyStatus.textContent = "Could not copy session ID. Try again.";
     } finally { button.disabled = false; }
   };
 
@@ -719,6 +744,20 @@ function receiptEl(t) {
         !isDone(t) && h("div", {}, h("dt", {}, "At station"), h("dd", {}, timerEl("station", t, { cls: "plain", now }))),
         h("div", {}, h("dt", {}, "Lead time"), h("dd", {}, timerEl("lead", t, { cls: "", now })))),
       t.needsYou && h("div", { class: "r-ask" }, icon("alert"), h("p", {}, t.needsDetail))),
+    !state.archived && h("section", { class: "r-sec" },
+      h("h3", {}, "Resume"),
+      h("p", { dataset: { agentHealth: t.id } }, agentHealth(t, now)),
+      t.heartbeat && h("p", { class: "note" }, `Last heartbeat: ${new Date(t.heartbeat.ts).toLocaleString()}`),
+      h("button", { type: "button", class: "session-copy", onclick: async () => {
+        try { await navigator.clipboard.writeText(resumePrompt(t)); copyStatus.textContent = "Resume prompt copied"; }
+        catch { copyStatus.textContent = "Could not copy. Select the prompt below and copy it manually."; }
+      } }, "Copy resume prompt"),
+      h("details", { class: "r-log" }, h("summary", {}, "Resume prompt"), h("pre", {}, resumePrompt(t))), copyStatus),
+    h("section", { class: "r-sec" }, h("h3", {}, "Where time goes"),
+      h("p", { class: "note" }, "Recorded working and waiting intervals; gaps after completed steps are excluded."),
+      h("dl", { class: "time-breakdown" }, Object.entries(timeBreakdown(t, now)).map(([key, ms]) => h("div", {},
+        h("dt", {}, ({ implement: "Implementation", review: "Cross-review", approval: "Human / review wait", deploy: "Deployment", other: "Other stages" })[key]),
+        h("dd", { class: "mono", dataset: { timeKey: key } }, ms ? fmtDur(ms) : "0m"))))),
     h("hr", { class: "perf" }),
     (t.sessionId || t.model || t.harness || t.reasoning || t.usage) && h("section", { class: "r-sec" },
       h("h3", {}, "Agent"),
@@ -729,7 +768,7 @@ function receiptEl(t) {
       t.usage && h("p", { class: "note" }, `Input includes ${t.usage.cached.toLocaleString()} cached reads and ${t.usage.cacheWrite.toLocaleString()} cache writes. Reported usage across ticket sessions.`),
       t.sessionId && h("p", {}, "Session ID: ", h("code", { class: "agent-id" }, t.sessionId)),
       t.sessionId && !state.archived && h("button", { class: "session-copy", type: "button", onclick: copySession }, "Copy session ID"),
-      t.sessionId && copyStatus),
+      t.sessionId && sessionCopyStatus),
     h("ol", { class: "r-stages" }, keys.map((k) => stageLine(t, k, now))),
     findings && h("section", { class: "r-sec" }, h("h3", {}, "Cross-review findings"), findings),
     (t.pr || t.prState) && h("section", { class: "r-sec" },
@@ -746,6 +785,8 @@ function receiptEl(t) {
 function renderReceipt() {
   const el = $("#receipt");
   $("#receipt-backdrop").hidden = !state.selected;
+  // The scrim makes the receipt modal: keep Tab inside it.
+  for (const id of ["#topbar", "#main", "#banner", "#archive-status"]) $(id).inert = !!state.selected;
   const t = state.archived ? state.archived.byId.get(state.selected) : state.byId.get(state.selected);
   if (!state.selected) {
     el.classList.remove("open");
@@ -754,7 +795,7 @@ function renderReceipt() {
     return;
   }
   const wasOpen = el.classList.contains("open");
-  const sig = `${state.selected}|${state.archived?.id || "live"}|${t ? `${t.updated}|${t.events.length}` : state.loaded ? "none" : "loading"}`;
+  const sig = `${state.selected}|${state.archived?.id || "live"}|${t ? `${t.updated}|${t.events.length}|${t.heartbeat?.ts || ""}` : state.loaded ? "none" : "loading"}`;
   el.inert = false;
   el.classList.add("open");
   el.setAttribute("aria-labelledby", "receipt-title");
@@ -823,7 +864,7 @@ function syncFromHash() {
 function render() {
   updateControls();
   renderNeeds();
-  if (state.archivesOpen) $("#needs").hidden = true;
+  if (state.archivesOpen) { $("#needs").hidden = true; renderArchives(); }
   const msg = messageEl();
   if (state.view === "rail") {
     renderRail();
@@ -880,6 +921,20 @@ function wire() {
     if (bell.on) ding();
     paintBell();
   });
+  const desktop = $("#desktop-alerts");
+  const paintDesktop = () => { desktop.textContent = alerts.on ? "Desktop on" : "Desktop off"; desktop.setAttribute("aria-pressed", String(alerts.on)); };
+  desktop.addEventListener("click", async () => {
+    try {
+      if (!("Notification" in window)) throw new Error("Desktop notifications are unavailable in this browser.");
+      if (!alerts.on && await Notification.requestPermission() !== "granted") throw new Error("Desktop notifications are blocked. Allow them in browser settings to enable them.");
+      alerts.on = !alerts.on;
+      localStorage.setItem("tts.desktop", alerts.on ? "on" : "off");
+      paintDesktop(); historyStatus("");
+    } catch (error) { historyStatus(error.message); }
+  });
+  paintDesktop();
+  $("#routine-alerts").checked = alerts.routine;
+  $("#routine-alerts").addEventListener("change", e => { alerts.routine = e.target.checked; localStorage.setItem("tts.routine", alerts.routine ? "on" : "off"); });
   paintBell();
   for (const b of document.querySelectorAll("[data-status]")) b.addEventListener("click", () => { state.status = b.dataset.status; render(); });
 
