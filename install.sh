@@ -18,7 +18,10 @@ for dir in "$HOME/.agents/skills" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" "
       echo "skip $real/$name: existing skill or link preserved" >&2
       continue
     fi
-    ln -s "${skill%/}" "$real/$name"
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*) cmd //c mklink //J "$(cygpath -w "$real/$name")" "$(cygpath -w "${skill%/}")" > /dev/null ;; # native Windows agents cannot follow MSYS symlinks
+      *) ln -s "${skill%/}" "$real/$name" ;;
+    esac
     echo "linked $real/$name"
   done
 done
