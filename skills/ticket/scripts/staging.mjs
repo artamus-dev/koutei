@@ -10,7 +10,7 @@ export function checkState(checks, pattern) {
 
 export function staging(repo, sha, pattern, api) {
   const own = checkState(api(`repos/${repo}/commits/${sha}/check-runs?per_page=100`).check_runs, pattern);
-  if (own.status !== 'missing') return own;
+  if (own.status === 'deployed') return own;
   const branch = api(`repos/${repo}`).default_branch;
   const head = api(`repos/${repo}/commits/${encodeURIComponent(branch)}`).sha;
   const comparison = api(`repos/${repo}/compare/${sha}...${head}?per_page=100`, true);

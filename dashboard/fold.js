@@ -103,6 +103,7 @@ export function fold(events) {
 
     let s = t.stages[e.stage];
     if (!s) s = t.stages[e.stage] = { key: e.stage, start: e.ts, end: null, status: e.status, detail: "", link: "", data: null, events: [] };
+    else if (t.stage !== e.stage || (s.status === "ok" || s.status === "skip") && s.status !== e.status) s.start = e.ts;
     s.status = e.status;
     s.end = e.status === "ok" || e.status === "skip" ? e.ts : null;
     if (e.detail) s.detail = e.detail;
@@ -172,6 +173,29 @@ export function summarize(tickets) {
     tokens: reported.reduce((sum, t) => sum + t.usage.total, 0),
     stages: STAGES.filter(key => key !== 'done').map(key => {
       const values = tickets.flatMap(t => {
+        if (t.events?.length) {
+          const visits = [];
+          let visit;
+          let terminal;
+          for (const e of t.events) {
+            if (!STAGES.includes(e.stage)) continue;
+            if (visit && visit.key !== e.stage) {
+              if (visit.key === key && visit.status === 'ok') visits.push(Date.parse(visit.end) - Date.parse(visit.start));
+              visit = null;
+              terminal = null;
+            }
+            if (!visit && terminal?.key === e.stage && terminal.status === e.status) continue;
+            if (!visit) visit = { key: e.stage, start: e.ts };
+            visit.status = e.status;
+            visit.end = e.ts;
+            if (e.status === 'ok' || e.status === 'skip') {
+              if (visit.key === key && e.status === 'ok') visits.push(Date.parse(visit.end) - Date.parse(visit.start));
+              terminal = { key: e.stage, status: e.status };
+              visit = null;
+            } else terminal = null;
+          }
+          return visits;
+        }
         const s = t.stages[key];
         return s?.end && s.status !== 'skip' ? [elapsed(s)] : [];
       }).filter(ms => Number.isFinite(ms) && ms >= 0).sort((a, b) => a - b);

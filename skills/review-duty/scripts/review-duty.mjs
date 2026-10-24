@@ -26,7 +26,7 @@ const CFG = {
   sensitive: new RegExp(
     env.SENSITIVE_PATHS ||
       // Agent/reviewer rule files are here because the reviewers read them from the PR checkout.
-      String.raw`(^|/)(\.github/|\.circleci/|Jenkinsfile|Dockerfile|docker-compose|CODEOWNERS|\.env|\.npmrc|\.gitmodules|Makefile|package\.json$|scripts/|AGENTS\.md$|CLAUDE\.md$|\.coderabbit|\.ocr|\.claude/|\.codex/)|\.(lock|lockb|sql|tf|pem|key|sh)$|package-lock\.json$|pnpm-lock\.yaml$|go\.(mod|sum)$|migrations?/|auth|security|secret|crypto|permission|payment|billing`,
+      String.raw`(^|/)(\.github/|\.circleci/|Jenkinsfile|Dockerfile|docker-compose|CODEOWNERS|\.env|\.npmrc|\.gitmodules|Makefile|package\.json$|pyproject\.toml$|requirements\.txt$|Cargo\.toml$|build\.gradle\.kts$|\.koutei/settings\.json$|scripts/|AGENTS\.md$|CLAUDE\.md$|\.coderabbit|\.ocr|\.claude/|\.codex/)|\.(lock|lockb|sql|tf|pem|key|sh)$|package-lock\.json$|pnpm-lock\.yaml$|go\.(mod|sum)$|migrations?/|auth|security|secret|crypto|permission|payment|billing`,
     "i",
   ),
   ciWaitMin: num("REVIEW_CI_WAIT_MIN", 120),
@@ -69,7 +69,7 @@ export function ciState(rollup) {
   if (!rollup?.length) return "none";
   const v = rollup.map((c) => String(c.conclusion || c.state || c.status || "").toUpperCase());
   if (v.some((x) => /FAILURE|ERROR|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE/.test(x))) return "failed";
-  return v.every((x) => /SUCCESS|NEUTRAL|SKIPPED/.test(x)) ? "green" : "pending";
+  return v.some((x) => /SUCCESS/.test(x)) && v.every((x) => /SUCCESS|NEUTRAL|SKIPPED/.test(x)) ? "green" : "pending";
 }
 
 // Right-side line numbers a review comment may target: added and context lines of each hunk.
@@ -186,11 +186,22 @@ function review(repo, n, sha, base) {
   fs.mkdirSync(out, { recursive: true });
   const { clone, wt } = checkout(repo, n, sha, base);
   try {
+    const file = path.join(out, "review.json");
+    fs.rmSync(file, { force: true });
     const cmd = env.REVIEW_CMD?.trim().startsWith("[") ? JSON.parse(env.REVIEW_CMD) : [BASH, env.REVIEW_CMD || path.join(HERE, "../../ticket/scripts/crossreview.sh")];
     const r = run(cmd[0], [...cmd.slice(1), base, out], { cwd: wt, env: { ...env, CROSSREVIEW_P3: "1", TICKET: "" }, timeout: 45 * 60e3 });
-    const file = path.join(out, "review.json");
-    if (r.status === 2 || !fs.existsSync(file)) throw new Error(`review incomplete (exit ${r.status}); logs in ${out}`);
-    const result = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (![0, 1].includes(r.status) || !fs.existsSync(file)) throw new Error(`review incomplete (exit ${r.status}); logs in ${out}`);
+    let result;
+    try {
+      result = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      throw new Error(`review incomplete (invalid JSON, exit ${r.status}); logs in ${out}`);
+    }
+    if (!result || !["pass", "fix"].includes(result.verdict) || typeof result.notes !== "string" || !Array.isArray(result.findings) ||
+        result.findings.some((f) => !f || !["P1", "P2", "P3"].includes(f.severity) || typeof f.path !== "string" || !Number.isInteger(f.line) ||
+          !["ocr", "coderabbit", "codex"].includes(f.source) || typeof f.problem !== "string" || typeof f.fix !== "string")) {
+      throw new Error(`review incomplete (invalid output, exit ${r.status}); logs in ${out}`);
+    }
     const codexLog = path.join(out, "codex.log");
     const model = (fs.existsSync(codexLog) && fs.readFileSync(codexLog, "utf8").match(/^model:\s*(\S+)/m)?.[1]) || env.REVIEW_MODEL || "unknown model";
     return { result, model };
@@ -225,6 +236,8 @@ async function handle(url, st, me, dryRun) {
     if (e.sha !== pr.headRefOid) {
       e.attempts = 0;
       if (e.status === "approved") e.supersededApproval = e.reviewId;
+      e.review = null;
+      e.files = [];
     }
     e.sha = pr.headRefOid;
     e.status = "queued";
@@ -389,7 +402,7 @@ async function main(argv) {
     else {
       for (const u of ghLines(["api", `search/issues?q=${encodeURIComponent(CFG.query)}&per_page=50`, "--jq", ".items[].html_url"])) add(u);
       for (const r of await slackRequests(st)) add(r.url, r.threadTs);
-      for (const e of Object.values(st.prs)) if (!DONE.has(e.status)) add(e.url);
+      for (const e of Object.values(st.prs)) if (!DONE.has(e.status) || e.status === "approved") add(e.url);
     }
     for (const [key, url] of queue) {
       try {

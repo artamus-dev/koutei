@@ -22,7 +22,7 @@ sha=$(gh api "repos/$repo/commits/$branch" --jq .sha)
 [ "$(git rev-parse "origin/$branch")" = "$sha" ] || { echo "origin/$branch is not $sha; fetch again" >&2; exit 1; }
 
 failed=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" \
-  --jq '[.check_runs[] | select(.conclusion != null and (.conclusion | test("failure|cancelled|timed_out")))] | map(.name) | join(", ")')
+  --jq '[.check_runs[] | select(.conclusion != null and (.conclusion | test("failure|cancelled|timed_out|action_required")))] | map(.name) | join(", ")')
 [ -z "$failed" ] || { echo "Refusing: failed checks on $branch@${sha:0:7}: $failed" >&2; exit 1; }
 
 prev=$(git tag -l 'v[0-9]*' --sort=-v:refname | grep -v -- - | head -1 || true)

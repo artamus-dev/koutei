@@ -70,13 +70,13 @@ while :; do
       ( .statusCheckRollup
         | if length == 0 then "pending"
           elif any(.[]; (.conclusion // .state // "") | test("FAILURE|ERROR|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE")) then "failed"
-          elif all(.[]; (.conclusion // .state // "") | test("^(SUCCESS|NEUTRAL|SKIPPED)$")) then "green"
+          elif any(.[]; (.conclusion // .state // "") | test("^SUCCESS$")) and all(.[]; (.conclusion // .state // "") | test("^(SUCCESS|NEUTRAL|SKIPPED)$")) then "green"
           else "pending" end ),
       .mergeable, .headRefOid ] | join(" ")')"
 
   # Without branch protection GitHub keeps approvals after new pushes, so only an approval of the current head counts.
-  review=$(gh api "repos/$repo/pulls/${path##*/}/reviews?per_page=100" --jq '
-    [ .[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED") ]
+  review=$(gh api --paginate --slurp "repos/$repo/pulls/${path##*/}/reviews?per_page=100" --jq '
+    [ .[][] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED") ]
     | group_by(.user.login) | map(max_by(.submitted_at))
     | if any(.[]; .state == "CHANGES_REQUESTED") then "changes"
       elif any(.[]; .state == "APPROVED" and .commit_id == "'"$head"'") then "approved"
