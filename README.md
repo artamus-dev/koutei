@@ -328,13 +328,27 @@ The Codex cross-review is not exercised; the suite records it as skipped. `KEEP_
 
 ## Configuration
 
+Commit repository workflow policy in `.koutei/settings.json` at the Git root. For a solo repository that finishes at merge:
+
+```json
+{
+  "completion": "merge",
+  "requireApproval": false
+}
+```
+
+`completion` accepts `staging` (default) or `merge`. `requireApproval` defaults to `true`; set it to `false` to merge without an approving review. Checks must still be green and nonempty, the PR must be ready and conflict-free, and requested changes still block it. Merges remain pinned to the checked head. The dashboard shows **Approval not required**, including when an older head was approved.
+
+Missing settings keep the defaults. Invalid JSON or invalid values stop the waiter before any merge. `COMPLETION` overrides the completion setting; the old `Completion:` line in `AGENTS.md` remains a fallback when the JSON completion setting is absent. A user's explicit one-off waiver still uses `wait-pr.sh --no-approval` and does not change repository policy.
+
+
 All optional, set as environment variables (for example in `~/.zshrc`):
 
 | Variable | Default | Used by | Purpose |
 |---|---|---|---|
 | `KOUTEI_HOME` | `~/.koutei` | `event.sh`, dashboard | Where events are written and read |
 | `TICKET` | unset | `crossreview.sh`, `wait-pr.sh`, `wait-staging.sh` | Ticket id to record dashboard events for |
-| `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides a repo's `Completion:` line in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
+| `COMPLETION` | unset | `completion.sh`, `wait-pr.sh` | `staging` (default) or `merge`. Overrides `.koutei/settings.json`, then legacy `Completion:` in AGENTS.md. `merge` finishes feature and bug tickets after a confirmed merge, with no staging gate |
 | `PORT`, `HOST` | `4477`, `127.0.0.1` | dashboard server | Where the dashboard listens |
 | `REVIEW_SLACK_CHANNEL` | `#code-review` | ticket skill | Where review requests and staging pings go. A `Review channel: #x` line in a repo's AGENTS.md overrides it per repo |
 | `CHAT_PROVIDER` | first configured | `chat.mjs`, `notify.sh`, review duty | `slack`, `slack-webhook`, `teams`, `stdout` or `none` |
@@ -377,7 +391,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 - **CodeRabbit says it couldn't recognize the Git remote.** Install the CodeRabbit GitHub app on the repo's org, or accept the free CLI allowance.
 - **`wait-pr.sh` sits at `ci=pending` forever.** Jenkins isn't publishing checks for the PR head. Check the GitHub Checks plugin and the multibranch job.
 - **`wait-staging.sh` exits 2 with `missing`.** No check run on the merge commit matches `STAGING_CHECK`. Run `gh api repos/<owner>/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'` to see the actual names.
-- **`review=none` and you work alone.** Tell the agent the PR may merge on green CI alone; it passes `--no-approval`.
+- **`review=none` and you work alone.** Set `requireApproval: false` in `.koutei/settings.json`, or tell the agent to waive approval once with `--no-approval`. Requested changes still block merging.
 - **Tag builds.** A pre-release tag starts any Jenkins job that builds tags, and any remaining GitHub workflow that triggers on `v*` tags.
 - **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.koutei/review-duty/state.json`).
 - **Slack `not_in_channel` or `missing_scope`.** Invite the bot to the channel, and add `channels:history` (`groups:history` for private channels) and `chat:write`.

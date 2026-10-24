@@ -38,6 +38,8 @@ merged() {
 pr=${1:?usage: wait-pr.sh <pr> [--merge] [--no-approval] [--timeout MINUTES]}
 shift
 merge=0 approval=1 timeout=120 interval=${POLL_SECONDS:-60}
+required=$(node "$here/settings.mjs" requireApproval)
+[ "$required" != false ] || approval=0
 while [ $# -gt 0 ]; do
   case $1 in
     --merge) merge=1 ;;
@@ -73,6 +75,8 @@ while :; do
       elif any(.[]; .state == "APPROVED" and .commit_id == "'"$head"'") then "approved"
       elif any(.[]; .state == "APPROVED") then "stale"
       else "none" end')
+
+  if [ "$approval" = 0 ] && [ "$review" != changes ]; then review=not_required; fi
 
   echo "$(date '+%H:%M:%S') state=$state draft=$draft ci=$ci review=$review mergeable=$mergeable" >&2
 

@@ -629,7 +629,8 @@ function prChips(p) {
   }
   const rv = String(p.review ?? "").toLowerCase();
   if (rv) {
-    if (rv === "approved") out.push(chip("ok", "check", "Approved"));
+    if (rv === "not_required") out.push(chip("", "minus", "Approval not required"));
+    else if (rv === "approved") out.push(chip("ok", "check", "Approved"));
     else if (rv === "stale") out.push(chip("warn", "alert", "Approval is stale"));
     else if (rv === "changes") out.push(chip("bad", "x", "Changes requested"));
     else out.push(chip("", "minus", rv === "none" ? "No approval yet" : `Review ${rv}`));

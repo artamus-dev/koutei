@@ -168,8 +168,12 @@ T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) =>
 const last = (r) => r.lines[r.lines.length - 1];
 const statuses = (events, stage) => events.filter((e) => e.stage === stage).map((e) => e.status);
 
-function gate(t, seq, args = ["--merge", "--timeout", "1"], env = {}) {
+function gate(t, seq, args = ["--merge", "--timeout", "1"], env = {}, settings) {
   const ctx = mkCtx(t);
+  if (settings !== undefined) {
+    fs.mkdirSync(path.join(ctx.dir, ".koutei"));
+    fs.writeFileSync(path.join(ctx.dir, ".koutei", "settings.json"), JSON.stringify(settings));
+  }
   writeState(ctx, { prSequence: seq, mergeSha: MERGE_SHA });
   const r = sh(ctx, WAIT_PR, [PR_URL, ...args], { env: { TICKET: "PAY-412", ...env } });
   return { r, state: readState(ctx), events: readEvents(ctx, "PAY-412"), ctx };
@@ -487,6 +491,81 @@ T("--no-approval merges on green checks alone", (t) => {
   assert.equal(r.code, 0);
   assert.equal(last(r), MERGE_SHA);
   assert.ok(state.merged);
+});
+
+T("solo repository merges without approval and completes at merge from shared settings", (t) => {
+  const { r, state, events } = gate(t, [snap()], ["--merge", "--timeout", "0"], {}, { requireApproval: false, completion: "merge" });
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(state.merged);
+  assert.equal(events.at(-1).completion, "merge");
+  assert.ok(!events.some(e => /Waiting for an approving review|Approval is stale/.test(e.detail)));
+});
+
+T("invalid repository settings stop before reading or merging a PR", (t) => {
+  for (const settings of [null, [], { requireApproval: "false" }, { completion: "later" }]) {
+    const { r, state } = gate(t, [snap({ reviews: [review("a", "APPROVED", HEAD_A)] })], ["--merge", "--timeout", "0"], {}, settings);
+    assert.equal(r.code, 64, r.stderr);
+    assert.equal(state.calls, undefined);
+    assert.equal(state.merged, undefined);
+  }
+});
+
+T("solo dashboard events never ask for approval, even when an old head was approved", (t) => {
+  for (const reviews of [[], [review("a", "APPROVED", OLD)]]) {
+    const { r, state, events } = gate(t, [snap({ reviews, statusCheckRollup: [] })], ["--merge", "--timeout", "0"], {}, { requireApproval: false });
+    assert.equal(r.code, 2, r.stderr);
+    assert.equal(state.merged, undefined);
+    const [ticket] = fold(events);
+    assert.equal(ticket.stages.merge.data.review, "not_required");
+    assert.ok(!events.some(e => /Waiting for an approving review|Approval is stale/.test(e.detail)));
+  }
+});
+
+T("solo repositories preserve every other merge gate", (t) => {
+  for (const [sequence, code, detail] of [
+    [[snap({ reviews: [review("a", "APPROVED", OLD), review("b", "CHANGES_REQUESTED", HEAD_A)] })], 1, /requested changes/],
+    [[snap({ isDraft: true })], 2, /draft/],
+    [[snap({ mergeable: "CONFLICTING" })], 1, /conflict/],
+    [[snap({ statusCheckRollup: [check("build", "COMPLETED", "FAILURE")] })], 1, /check failed/],
+    [[snap({ statusCheckRollup: [] })], 2, /timed out/],
+    [[snap(), snap({ headRefOid: HEAD_B })], 1, /head changed/],
+  ]) {
+    const { r, state, events } = gate(t, sequence, ["--merge", "--timeout", "0"], {}, { requireApproval: false });
+    assert.equal(r.code, code, r.stderr);
+    assert.equal(state.merged, undefined);
+    assert.ok(events.some(e => detail.test(e.detail)), JSON.stringify(events));
+    if (code === 1 && /requested changes/.test(events.at(-1).detail)) assert.equal(events.at(-1).data.review, "changes");
+  }
+});
+
+T("default repositories still require approval with no settings or an explicit true", (t) => {
+  for (const settings of [undefined, {}, { requireApproval: true }]) {
+    const { r, state, events } = gate(t, [snap()], ["--merge", "--timeout", "0"], {}, settings);
+    assert.equal(r.code, 2, r.stderr);
+    assert.equal(state.merged, undefined);
+    assert.ok(events.some(e => /Waiting for an approving review/.test(e.detail)));
+  }
+  const { r, state } = gate(t, [snap()], ["--merge", "--no-approval", "--timeout", "0"], {}, { requireApproval: true });
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(state.merged);
+});
+
+T("completion settings resolve from the repo root with legacy fallback and an environment override", (t) => {
+  const ctx = mkCtx(t);
+  git(ctx, ctx.dir, "init");
+  const nested = path.join(ctx.dir, "nested");
+  fs.mkdirSync(nested);
+  fs.writeFileSync(path.join(ctx.dir, "AGENTS.md"), "Completion: merge\n");
+  const completion = (env = {}) => sh(ctx, `${SCRIPTS}/completion.sh`, [], { cwd: nested, env });
+  assert.equal(completion().stdout.trim(), "merge");
+  fs.mkdirSync(path.join(ctx.dir, ".koutei"));
+  const file = path.join(ctx.dir, ".koutei", "settings.json");
+  fs.writeFileSync(file, JSON.stringify({ completion: "staging", requireApproval: false }));
+  assert.equal(completion().stdout.trim(), "staging");
+  assert.equal(completion({ COMPLETION: "merge" }).stdout.trim(), "merge");
+  assert.equal(completion({ COMPLETION: "later" }).code, 64);
+  fs.writeFileSync(file, "{broken");
+  assert.equal(completion().code, 64);
 });
 
 // 4. Staging
