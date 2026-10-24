@@ -25,6 +25,12 @@ For token usage, export `TICKET_AGENT_USAGE` as the runtime's JSON usage object 
 - On the first event, pass `title= type= repo= url=`. On the PR step, pass `pr=<url>`.
 - Record `start` when a step begins, `ok` or `skip` when it ends, and `needs` whenever you stop for the user. Close with `done ok`.
 
+### Agent heartbeat and resume context
+
+After the first workflow event, start one heartbeat helper in a host-managed background process: `node <skill>/scripts/heartbeat.mjs <id> <agent-pid>`. Pass the actual agent process PID, not the shell running a single tool call. It requires the original session ID exported above. Keep the same shared home. If the host exposes neither PID nor session ID, leave heartbeat unavailable and report it; never invent either value. A pulse is recorded every 30 seconds; the dashboard marks it overdue after 90 seconds. The helper exits when the process disappears, the session changes, the ticket completes or its history is archived. Process liveness does not prove the agent is making progress.
+
+`event.sh` records its current working directory as `worktree`; run transitions from the ticket checkout. Include the concrete next action in `detail` when stopping or waiting. The receipt's Copy resume prompt combines that context with the branch, last completed step, blocker and links. Verify that recorded context on resume before continuing.
+
 ### GitHub issue completion
 
 Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.

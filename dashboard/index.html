@@ -349,6 +349,9 @@ tbody tr.selected { background: color-mix(in srgb, var(--ink) 9%, transparent); 
 .notches .n-cur.st-fail { fill: var(--red); stroke: var(--red); }
 .dim { color: color-mix(in oklch, var(--ink) 78%, var(--paper)); }
 
+.time-breakdown { margin: 12px 0; }
+.time-breakdown div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.time-breakdown dd { margin: 0; }
 /* Receipt */
 .receipt-backdrop { position: fixed; inset: 0; z-index: 31; background: rgb(0 0 0 / .42); }
 .receipt {
@@ -452,7 +455,7 @@ tbody tr.selected { background: color-mix(in srgb, var(--ink) 9%, transparent); 
   .brand { order: 1; }
   .live { order: 2; }
   .view-tabs { order: 3; margin-left: auto; }
-  .bell { order: 3; }
+  .bell, .desktop-alerts, .routine-alerts, .history-controls { order: 3; }
   .search { order: 4; flex: 1 1 200px; }
   .badge { order: 5; margin-left: 0; }
   .filters { order: 6; flex: 1 0 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-color: var(--scroll) transparent; }
@@ -497,6 +500,8 @@ tbody tr.selected { background: color-mix(in srgb, var(--ink) 9%, transparent); 
     <div class="seg" role="group" aria-label="Status">
       <button type="button" data-status="all" aria-pressed="true">All</button>
       <button type="button" data-status="needs" aria-pressed="false">Needs you <span class="count count-red" id="needs-tab-count">0</span></button>
+      <button type="button" data-status="blocked" aria-pressed="false">Blocked</button>
+      <button type="button" data-status="failed" aria-pressed="false">Failed</button>
       <button type="button" data-status="active" aria-pressed="false">Active</button>
       <button type="button" data-status="done" aria-pressed="false">Done</button>
     </div>
@@ -516,9 +521,11 @@ tbody tr.selected { background: color-mix(in srgb, var(--ink) 9%, transparent); 
     <button type="button" role="tab" id="tab-list" aria-selected="false" aria-controls="panel-list" data-view="list" tabindex="-1">List</button>
   </div>
   <div class="seg bell">
-    <button type="button" id="bell" aria-pressed="false" title="Play a bell when a ticket changes stage or status">Bell off</button>
+    <button type="button" id="bell" aria-pressed="false" title="Play a bell for requests, failures and staging completion">Bell off</button>
   </div>
-  <div class="seg" role="group" aria-label="History">
+  <div class="seg desktop-alerts"><button type="button" id="desktop-alerts" aria-pressed="false">Desktop off</button></div>
+  <label class="routine-alerts"><input type="checkbox" id="routine-alerts"> Bell for routine changes</label>
+  <div class="seg history-controls" role="group" aria-label="History">
     <button type="button" id="archives-toggle" aria-expanded="false" aria-controls="archives">Archives</button>
     <button type="button" id="clear" disabled>Clear</button>
   </div>
