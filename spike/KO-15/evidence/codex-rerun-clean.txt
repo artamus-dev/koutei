@@ -1,0 +1,29 @@
+KO15_CLEAN_OK
+
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "C:\\Users\\<user>\\AppData\\Local\\Temp\\" (codex_home: AbsolutePathBuf("<scratch>\\codex"))
+Reading additional input from stdin...
+OpenAI Codex v0.164.0
+--------
+workdir: <scratch>
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: low
+reasoning summaries: none
+session id: 01a16a28-6232-7303-aa02-6c131ded7efc
+--------
+user
+Reply with exactly KO15_CLEAN_OK. Do not use tools.
+warning: `--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation.
+warning: `--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation.
+hook: SessionStart
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit Completed
+codex
+KO15_CLEAN_OK
+hook: Stop
+hook: Stop Completed
+tokens used
+7,364

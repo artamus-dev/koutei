@@ -1,0 +1,148 @@
+{
+  "versions": {
+    "Claude": "2.1.309",
+    "Codex": "0.164.0"
+  },
+  "results": [
+    {
+      "provider": "Claude",
+      "mode": "clean",
+      "exitCode": 1,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        }
+      ],
+      "passed": false,
+      "checkError": "Expected values to be strictly equal:\n\n1 !== 0\n"
+    },
+    {
+      "provider": "Claude",
+      "mode": "allow",
+      "exitCode": 1,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        }
+      ],
+      "passed": false,
+      "checkError": "Expected values to be strictly equal:\n\n1 !== 0\n"
+    },
+    {
+      "provider": "Claude",
+      "mode": "deny",
+      "exitCode": 1,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        }
+      ],
+      "passed": false,
+      "checkError": "Expected values to be strictly equal:\n\n1 !== 0\n"
+    },
+    {
+      "provider": "Claude",
+      "mode": "reply",
+      "exitCode": 1,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        }
+      ],
+      "passed": false,
+      "checkError": "Expected values to be strictly equal:\n\n1 !== 0\n"
+    },
+    {
+      "provider": "Codex",
+      "mode": "clean",
+      "exitCode": 0,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        },
+        {
+          "event": "Stop"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "provider": "Codex",
+      "mode": "allow",
+      "exitCode": 0,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        },
+        {
+          "event": "PreToolUse",
+          "tool": "Bash"
+        },
+        {
+          "event": "Stop"
+        }
+      ],
+      "passed": false,
+      "checkError": "shell did not complete"
+    },
+    {
+      "provider": "Codex",
+      "mode": "deny",
+      "exitCode": 0,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        },
+        {
+          "event": "PreToolUse",
+          "tool": "Bash"
+        },
+        {
+          "event": "Stop"
+        }
+      ],
+      "passed": true
+    },
+    {
+      "provider": "Codex",
+      "mode": "reply",
+      "exitCode": 0,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        },
+        {
+          "event": "Stop"
+        },
+        {
+          "event": "Stop"
+        }
+      ],
+      "passed": true
+    }
+  ]
+}

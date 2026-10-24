@@ -1,0 +1,45 @@
+{
+  "threadId": "01a16a27-7878-7f63-ab73-5b43a125086d",
+  "queuedWhileFirstTurnActive": true,
+  "queueAccepted": true,
+  "delivered": true,
+  "proof": [
+    {
+      "timestamp": "2026-10-23T19:06:13.909Z",
+      "role": "user",
+      "text": "Reply with exactly KO15_QUEUE_RECEIVED."
+    },
+    {
+      "timestamp": "2026-10-23T19:06:15.060Z",
+      "role": "assistant",
+      "text": "KO15_QUEUE_RECEIVED"
+    }
+  ],
+  "events": [
+    {
+      "t": "2026-10-23T19:05:35.838Z",
+      "hook_event_name": "SessionStart",
+      "session_id": "01a16a27-7878-7f63-ab73-5b43a125086d"
+    },
+    {
+      "t": "2026-10-23T19:05:36.064Z",
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "01a16a27-7878-7f63-ab73-5b43a125086d"
+    },
+    {
+      "t": "2026-10-23T19:06:13.470Z",
+      "hook_event_name": "Stop",
+      "session_id": "01a16a27-7878-7f63-ab73-5b43a125086d"
+    },
+    {
+      "t": "2026-10-23T19:06:13.874Z",
+      "hook_event_name": "UserPromptSubmit",
+      "session_id": "01a16a27-7878-7f63-ab73-5b43a125086d"
+    },
+    {
+      "t": "2026-10-23T19:06:15.289Z",
+      "hook_event_name": "Stop",
+      "session_id": "01a16a27-7878-7f63-ab73-5b43a125086d"
+    }
+  ]
+}

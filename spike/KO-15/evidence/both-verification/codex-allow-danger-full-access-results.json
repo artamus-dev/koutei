@@ -1,0 +1,34 @@
+{
+  "versions": {
+    "Claude": "2.1.309",
+    "Codex": "0.164.0"
+  },
+  "results": [
+    {
+      "provider": "Codex",
+      "mode": "allow",
+      "sandbox": "danger-full-access",
+      "exitCode": 0,
+      "events": [
+        {
+          "event": "SessionStart"
+        },
+        {
+          "event": "UserPromptSubmit"
+        },
+        {
+          "event": "PreToolUse",
+          "tool": "Bash"
+        },
+        {
+          "event": "PostToolUse",
+          "tool": "Bash"
+        },
+        {
+          "event": "Stop"
+        }
+      ],
+      "passed": true
+    }
+  ]
+}

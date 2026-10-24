@@ -1,0 +1,17 @@
+{
+  "cli": "0.164.0",
+  "model": "gpt-6-luna",
+  "results": [
+    {
+      "mode": "clean",
+      "exitCode": 0,
+      "events": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop"
+      ],
+      "postShell": 0,
+      "passed": true
+    }
+  ]
+}

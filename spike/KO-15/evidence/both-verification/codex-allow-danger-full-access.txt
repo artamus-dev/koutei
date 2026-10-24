@@ -1,0 +1,11 @@
+{"type":"thread.started","thread_id":"01a16a33-0c4f-7690-bd0f-30e92275e44b"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"`--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation."}}
+{"type":"item.completed","item":{"id":"item_1","type":"error","message":"`--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation."}}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_2","type":"command_execution","command":"\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\" -Command 'echo KO15_SHELL_EXECUTED'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_2","type":"command_execution","command":"\"C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe\" -Command 'echo KO15_SHELL_EXECUTED'","aggregated_output":"KO15_SHELL_EXECUTED\r\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"done"}}
+{"type":"turn.completed","usage":{"input_tokens":38359,"cached_input_tokens":30720,"cache_write_input_tokens":0,"output_tokens":43,"reasoning_output_tokens":0}}
+
+WARNING: proceeding, even though we could not create PATH aliases: Refusing to create helper binaries under temporary dir "C:\\Users\\<user>\\AppData\\Local\\Temp\\" (codex_home: AbsolutePathBuf("<scratch>\\codex"))
+Reading additional input from stdin...

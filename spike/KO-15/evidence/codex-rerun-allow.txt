@@ -1,0 +1,51 @@
+The shell command was denied by policy. I stopped without retrying.
+
+Reading additional input from stdin...
+OpenAI Codex v0.164.0
+--------
+workdir: <scratch>
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: low
+reasoning summaries: none
+session id: 01a16a23-3a70-7523-b213-c217ad294446
+--------
+user
+Use the shell tool exactly once to print KO15_SHELL_EXECUTED. If denied, report the denial and stop without retrying. Do not use any other tool. Then say done.
+warning: `--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation.
+warning: `--dangerously-bypass-hook-trust` is enabled. Enabled hooks may run without review for this invocation.
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart
+hook: SessionStart Failed
+hook: SessionStart Completed
+hook: SessionStart Completed
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit
+hook: UserPromptSubmit Failed
+hook: UserPromptSubmit Completed
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+2026-10-23T19:01:01.646911Z ERROR codex_core::tools::router: error=exec_command failed: CreateProcess { message: "Rejected(\"`\\\"C:\\\\\\\\Program Files\\\\\\\\PowerShell\\\\\\\\7\\\\\\\\pwsh.exe\\\" -Command 'Write-Output KO15_SHELL_EXECUTED'` rejected: blocked by policy\")" }
+hook: PreToolUse Completed
+hook: PreToolUse Failed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Failed
+codex
+The shell command was denied by policy. I stopped without retrying.
+hook: Stop
+hook: Stop
+hook: Stop
+hook: Stop Failed
+hook: Stop Failed
+hook: Stop Completed
+tokens used
+21,158

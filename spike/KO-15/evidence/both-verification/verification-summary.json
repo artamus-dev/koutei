@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-10-23T19:23:04.829Z",
+  "claudeFresh": "blocked by HTTP429 usage_limit_reached; SessionStart/UserPromptSubmit captured",
+  "codexFullAccessAllow": "passed with actual shell output and PostToolUse",
+  "codexFullAccessDeny": "passed with engine rejection and no PostToolUse",
+  "codexStopReply": "passed with exact assistant message",
+  "codexExecQueue": "accepted while running but not delivered before exit",
+  "repositorySuite": {
+    "command": "Git Bash: node --test",
+    "tests": 68,
+    "passed": 68,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 73637.1434
+  },
+  "boundaryObservations": 13,
+  "productionReadiness": "blocked by missing adapter/control endpoints and security controls"
+}

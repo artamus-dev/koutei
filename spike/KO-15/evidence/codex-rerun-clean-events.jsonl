@@ -1,0 +1,3 @@
+{"t":"2026-10-23T19:06:38.945Z","hook_event_name":"SessionStart","session_id":"01a16a28-6232-7303-aa02-6c131ded7efc","cwd":"<scratch>","keys":["session_id","transcript_path","cwd","hook_event_name","model","permission_mode","source"]}
+{"t":"2026-10-23T19:06:39.163Z","hook_event_name":"UserPromptSubmit","session_id":"01a16a28-6232-7303-aa02-6c131ded7efc","cwd":"<scratch>","keys":["session_id","turn_id","transcript_path","cwd","hook_event_name","model","permission_mode","prompt"]}
+{"t":"2026-10-23T19:06:40.607Z","hook_event_name":"Stop","session_id":"01a16a28-6232-7303-aa02-6c131ded7efc","cwd":"<scratch>","keys":["session_id","turn_id","transcript_path","cwd","hook_event_name","model","permission_mode","stop_hook_active","last_assistant_message"]}
