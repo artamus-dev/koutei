@@ -1,5 +1,5 @@
 <!--
-Title: "type(scope): subject (KEY-123)" - conventional type (feat, fix, refactor, perf, docs, test, chore, ci, build, spike), ticket last, never in the scope. e.g. "feat(payments): retry failed card captures (KO-12)".
+Title: "type(scope): subject", a conventional commit (feat, fix, refactor, perf, docs, test, chore, ci, build, spike) with no ticket. e.g. "feat(payments): retry failed card captures". The ticket goes on the Ticket line below.
 Keep the PR to one logical change. Delete any section that truly does not apply, rather than leaving it empty.
 -->
 
@@ -7,7 +7,7 @@ Keep the PR to one logical change. Delete any section that truly does not apply,
 
 <!-- What changes and why, in 1-3 sentences a reviewer can read without opening the ticket. -->
 
-Ticket: <!-- KEY-123 + link -->
+Ticket: <!-- KEY-123, owner/repo#123, #123 or a URL -->
 
 UI work: <!-- yes | no — classification reason -->
 <!-- For UI work: UI guidance: impeccable guided the UI

@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 const TYPES = "feat|fix|refactor|perf|docs|test|chore|ci|build|spike";
 const TICKET = String.raw`[A-Z][A-Z0-9]*-\d+`;
 const COMMIT = new RegExp(String.raw`^(${TYPES})(\(([a-z0-9][a-z0-9._/-]*)\))?!?: \S.*$`);
-const TITLE_TICKET = new RegExp(String.raw` \((${TICKET})\)$`);
+const TITLE_TICKET = new RegExp(String.raw` \(${TICKET}\)$`);
+const TICKET_REF = new RegExp(String.raw`^Ticket: .*(?:${TICKET}|[\w.-]+/[\w.-]+#\d+|#\d+|https?://\S+)`, "m");
 const BRANCH = new RegExp(`^(${TYPES})/[a-z0-9][a-z0-9._-]*$`);
 const SCOPE_TICKET = new RegExp(`^${TICKET}$`, "i");
 
@@ -21,9 +22,8 @@ export function checkCommit(subject) {
 }
 
 export function checkTitle(title) {
-  const t = TITLE_TICKET.exec(title);
-  if (!t) return [`PR title "${title}" must end with the ticket, e.g. "feat(scope): subject (KO-123)"`];
-  return checkCommit(title.slice(0, t.index));
+  if (TITLE_TICKET.test(title)) return [`PR title "${title}": the ticket belongs in the body's "Ticket:" line`];
+  return checkCommit(title);
 }
 
 export const checkBranch = (branch) => BRANCH.test(branch) ? [] : [`branch "${branch}" must be "<type>/<slug>" with type in ${TYPES}`];
@@ -32,7 +32,7 @@ export function checkBody(body) {
   const errors = [];
   const summary = /^## Summary[ \t]*\n([\s\S]*?)(?=^(?:##|Ticket:)|(?![\s\S]))/m.exec(body)?.[1].replace(/<!--[\s\S]*?-->/g, "").trim();
   if (!summary) errors.push("PR body needs a filled '## Summary' section (use .github/pull_request_template.md)");
-  if (!new RegExp(String.raw`^Ticket: .*${TICKET}`, "m").test(body)) errors.push("PR body needs a 'Ticket: KEY-123' line");
+  if (!TICKET_REF.test(body.replace(/<!--[\s\S]*?-->/g, ""))) errors.push("PR body needs a 'Ticket: <KEY-123 | owner/repo#123 | #123 | url>' line");
   return errors;
 }
 

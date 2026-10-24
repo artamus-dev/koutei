@@ -27,7 +27,7 @@ For token usage, export `TICKET_AGENT_USAGE` as the runtime's JSON usage object 
 
 ### GitHub issue completion
 
-Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.
+Use `node <skill>/scripts/issue.mjs <number-or-url>` from the target repository to fetch the issue through authenticated `gh`. Use the returned `id` (`owner/repo#number`) for events and a lowercase filesystem-safe slug (`owner-repo-number`) for branches and worktrees. Preserve the returned URL on the first event so resume works across repositories. Pasted work without an issue URL stays local.
 
 The dashboard tracks workflow stages; GitHub Issues track open/closed state. After `staging ok`, `done ok` for spikes and investigations, or `done ok` with `completion=merge` (repo set to `Completion: merge`), run `node <skill>/scripts/issue.mjs <issue-url> --close`. It reads the current state, closes an open issue, then re-reads to verify closure. Report failures as pending and retry on resume. Feature/bug `done ok` without `completion=merge`, failed staging and skipped staging leave the issue unchanged. On resume, reconcile the latest successful completion checkpoint instead of replaying older events.
 
@@ -152,7 +152,7 @@ Open every image you capture and check that it actually shows the criterion.
 
 ## 5. Pull request
 
-The title is `type(scope): subject (KEY-123)`: a conventional commit title with the ticket key last, never in the scope. The branch is `feat/…`, `fix/…` (table above). Push the branch. Write the body with the first that exists: the `pr` skill (Summary, Evidence, Merge Danger; keep any sections the repo's own template requires), the repo's `.github/pull_request_template.md`, or this skill's `templates/pull_request_template.md`. Always include:
+The title is a conventional commit, `type(scope): subject`; the ticket lives only in the body's `Ticket:` line. Push the branch. Write the body with the first that exists: the `pr` skill (Summary, Evidence, Merge Danger; keep any sections the repo's own template requires), the repo's `.github/pull_request_template.md`, or this skill's `templates/pull_request_template.md`. Always include:
 
 ```
 Ticket: <id + link>
@@ -164,8 +164,10 @@ UI work: yes | no — <classification reason>
 For UI work, also include `UI guidance: impeccable guided the UI` when invoked, or `UI guidance: impeccable unavailable; continued without it` for the fallback. Keep these lines even when using an external PR skill or repository template. Non-UI PRs need no UI guidance line.
 
 ```sh
-gh pr create --draft --base <base> --title "<type(scope): subject (KEY-123)>" --body-file <file>
+gh pr create --draft --base <base> --title "<type(scope): subject>" --body-file <file>
 ```
+
+When the repo has `scripts/check-conventions.mjs`, run it first and fix every error it prints: `node scripts/check-conventions.mjs --title "<title>" --branch <branch> --body-file <file> --commits origin/<base>..HEAD`.
 
 `gh` cannot upload images. When media is required, keep the PR draft and give the user the exact evidence paths to drag into the PR. Run `gh pr ready` once they confirm it is attached, or immediately when media is not required or was skipped by the user.
 

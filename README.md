@@ -279,13 +279,13 @@ Rules for commits, branches and PRs are in the repo's `AGENTS.md`, which both Cl
 |---|---|---|
 | Commit | `type(scope): subject`; no ticket in the scope | `fix(dashboard): clamp empty log` |
 | Branch | `<type>/<slug>` | `feat/koutei-12-slack-channel` |
-| PR title | commit style, ticket key last in parentheses | `feat(dashboard): add archive view (KO-14)` |
-| PR body | `.github/pull_request_template.md`: filled Summary and a `Ticket: KO-14` line | |
+| PR title | commit style, no ticket | `feat(dashboard): add archive view` |
+| PR body | `.github/pull_request_template.md`: filled Summary and a `Ticket:` line (`KO-14`, `owner/repo#14`, `#14` or a URL) | `Ticket: acme/app#14` |
 
-Types: feat, fix, refactor, perf, docs, test, chore, ci, build, spike. Squash merge keeps the PR title, so GitHub appends `(#PR)` after the ticket. Check locally:
+Types: feat, fix, refactor, perf, docs, test, chore, ci, build, spike. Squash merge keeps the PR title and GitHub appends `(#PR)`; the ticket stays in the PR body. Check locally:
 
 ```sh
-node scripts/check-conventions.mjs --title "feat(x): y (KO-1)" --branch feat/x --commits origin/main..HEAD
+node scripts/check-conventions.mjs --title "feat(x): y" --branch feat/x --commits origin/main..HEAD
 ```
 
 The review request goes to the channel named by `Review channel:` in `AGENTS.md` (here `C0CBSSUEUHJ`), through the agent's Slack connector first, then `chat.mjs`.
