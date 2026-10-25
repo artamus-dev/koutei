@@ -6,6 +6,7 @@
     "doctor": "node scripts/doctor.mjs",
     "dashboard": "node dashboard/server.mjs",
     "demo": "node dashboard/server.mjs --demo",
+    "lint": "node scripts/lint.mjs",
     "test": "node --test"
   }
 }

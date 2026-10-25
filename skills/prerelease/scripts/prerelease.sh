@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # Tag the remote default branch head as the next release candidate and create a GitHub pre-release.
 # Without --yes it only prints the plan and the generated release notes.
-# Usage: prerelease.sh [--yes] [--bump patch|minor|major]
+# Usage: prerelease.sh [--yes] [--bump patch|minor|major] [--expected-sha SHA]
 # Version: next semver after the latest stable vX.Y.Z tag, inferred from conventional commits
 # (breaking -> major, or minor while 0.x; feat -> minor; else patch), tagged vX.Y.Z-rc.N.
 set -euo pipefail
 
-yes=0 bump=
+yes=0 bump= expected_sha=
 while [ $# -gt 0 ]; do
   case $1 in
     --yes) yes=1 ;;
     --bump) bump=$2; shift ;;
+    --expected-sha) expected_sha=${2:?--expected-sha requires a commit SHA}; shift ;;
     *) echo "unknown option: $1" >&2; exit 64 ;;
   esac
   shift
@@ -20,6 +21,7 @@ read -r repo branch <<< "$(gh repo view --json nameWithOwner,defaultBranchRef --
 git fetch -q --tags origin "$branch"
 sha=$(gh api "repos/$repo/commits/$branch" --jq .sha)
 [ "$(git rev-parse "origin/$branch")" = "$sha" ] || { echo "origin/$branch is not $sha; fetch again" >&2; exit 1; }
+[ -z "$expected_sha" ] || [ "$sha" = "$expected_sha" ] || { echo "Refusing: $branch moved from tested commit $expected_sha to $sha; rerun CI" >&2; exit 1; }
 
 failed=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" \
   --jq '[.check_runs[] | select(.conclusion != null and (.conclusion | test("failure|cancelled|timed_out|action_required")))] | map(.name) | join(", ")')

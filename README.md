@@ -2,7 +2,7 @@
 
 Paste a ticket into Claude Code (or Codex) and get from implementation to a merged PR and a "ready to test in staging" ping, with Codex as an independent reviewer. A second command cuts a GitHub pre-release with a changelog.
 
-Nothing here depends on GitHub Actions or a specific agent app. CI is Jenkins, read through the GitHub Checks it publishes. Everything else is `git`, `gh`, and small bash scripts that run on macOS's stock bash 3.2.
+The ticket workflow works with CI providers such as Jenkins through the GitHub Checks they publish. This repository uses GitHub Actions for its own tests and manual pre-releases. Everything else is `git`, `gh`, and small bash scripts that run on macOS's stock bash 3.2.
 
 It also works the other side of review: **review duty** watches for PRs you are asked to review, reviews them for you, and reports back in Slack. It approves only trivial, clean PRs.
 
@@ -17,6 +17,7 @@ It also works the other side of review: **review duty** watches for PRs you are 
 - [GitHub Issues](#github-issues)
 - [Dashboard](#dashboard)
 - [Tests](#tests)
+- [CI/CD](#cicd)
 - [Configuration](#configuration)
 - [Scripts](#scripts)
 - [Troubleshooting](#troubleshooting)
@@ -353,6 +354,7 @@ The server binds to `127.0.0.1` only and serves a fixed list of app files plus `
 ## Tests
 
 ```sh
+npm run lint               # syntax-check tracked JS/MJS and shell scripts
 npm test                   # node --test tests/
 ```
 
@@ -370,6 +372,20 @@ The end-to-end suite needs `bash`, `git`, `jq` and Node 20+, and makes no networ
 - **Plumbing**: `event.sh` fields and file naming, `notify.sh` through Slack and Teams webhooks with a desktop fallback, and a guard that the fake `gh` saw no unsupported calls.
 
 The Codex cross-review is not exercised; the suite records it as skipped. `KEEP_E2E=1 npm test` keeps the temporary repos for inspection.
+
+## CI/CD
+
+The repository's GitHub Actions workflows use a self-hosted **Linux** runner with `bash`, `git`, `jq` and `gh` installed; `setup-node` selects Node 24. There are no npm dependencies to install or build artifacts to compile.
+
+- **CI (`check`)** runs on pull requests and pushes to `main`: it verifies test prerequisites, runs `npm run lint` to check every tracked JavaScript and shell script for syntax errors, then runs `npm test`. Missing `jq` fails the job instead of silently skipping the end-to-end suite. The optional browser smoke test still requires `playwright-cli` and its browser on the runner.
+- **Conventions (`conventions`)** validates commits, branch names, PR titles and bodies. Require both `check` and `conventions` in the branch rules for `main` to enforce these gates before merging.
+- **Delivery (`prerelease`)** is manual: choose **Actions → ci → Run workflow**, select **main**, and choose `auto`, `patch`, `minor` or `major`. The workflow first runs CI, then reuses `prerelease.sh` to create a GitHub pre-release and generated notes for that tested commit. Dispatching another branch only runs checks. If `main` advances before the release script checks its head, the release fails; dispatch again to test the new head. Ordinary pushes and PRs never publish releases.
+
+Actions are pinned to commit SHAs, test jobs have read-only repository permissions, and checkout credentials are removed before tests. Only the release job receives `contents: write`, using the automatic `GITHUB_TOKEN`; no personal token is needed. Superseded PR checks are cancelled; every push to `main` keeps its own run, and manual release runs are serialized. Fork PR code is excluded from self-hosted runners. These permission and pinning choices follow [GitHub's workflow security guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+
+For a local release tied to a previously tested commit, pass `--expected-sha <full-commit-SHA>` to `skills/prerelease/scripts/prerelease.sh` (dry run by default, `--yes` to publish). Without that option, the existing remote-default-branch behavior is unchanged. Releases made with `GITHUB_TOKEN` do not trigger further tag/release workflows; add any future delivery steps to this workflow explicitly.
+
+The dashboard runs locally and this repository has no server deployment target. Jenkins staging checks described above belong to projects using the ticket workflow; they are not a deployment pipeline for Koutei itself.
 
 ## Configuration
 
