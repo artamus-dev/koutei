@@ -7,7 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fold, PATHS, STAGES, stageLabel } from "../dashboard/fold.js";
+import { fold, PATHS, STAGES, stageLabel, repeatedFailures } from "../dashboard/fold.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fwd = (p) => p.replace(/\\/g, "/");
@@ -405,6 +405,44 @@ T("merge stops when a required check fails", (t) => {
   assert.equal(state.merged, undefined);
   assert.equal(events.at(-1).status, "fail");
   assert.ok(state.calls.some((c) => c.argv[0] === "pr" && c.argv[1] === "checks"));
+});
+
+T("merge failure fingerprints identify checks across heads without counting repeated polls", (t) => {
+  const ctx = mkCtx(t);
+  const name = 'build "unit" $(touch HACKED)\nnext';
+  const failures = [check(name, "COMPLETED", "FAILURE"), check("lint", "COMPLETED", "ERROR")];
+  const snapshots = [
+    snap({ headRefOid: HEAD_A, statusCheckRollup: failures }),
+    snap({ headRefOid: HEAD_A, statusCheckRollup: [...failures].reverse() }),
+    snap({ headRefOid: HEAD_B, statusCheckRollup: failures }),
+    snap({ headRefOid: HEAD_B, statusCheckRollup: [check("unit", "COMPLETED", "FAILURE")] }),
+  ];
+  for (const snapshot of snapshots) {
+    writeState(ctx, { prSequence: [snapshot] });
+    const r = sh(ctx, WAIT_PR, [PR_URL, "--merge", "--timeout", "0"], { env: { TICKET: "PAY-412" } });
+    assert.equal(r.code, 1, r.stderr);
+    assert.equal(readState(ctx).merged, undefined);
+  }
+  const events = readEvents(ctx, "PAY-412");
+  assert.deepEqual(events.map(e => e.status), ["fail", "fail", "fail", "fail"]);
+  assert.deepEqual(events.map(e => e.data.head), [HEAD_A, HEAD_A, HEAD_B, HEAD_B]);
+  assert.equal(events[0].data.fingerprint, events[1].data.fingerprint, "rollup order is irrelevant");
+  assert.equal(events[0].data.fingerprint, events[2].data.fingerprint, "the same failure survives a new commit");
+  assert.notEqual(events[2].data.fingerprint, events[3].data.fingerprint, "different checks have different fingerprints");
+  assert.deepEqual(JSON.parse(events[0].data.fingerprint), [[name, "FAILURE"], ["lint", "ERROR"]]);
+  assert.ok(events[0].data.summary.includes(name));
+  assert.ok(events[0].data.summary.includes("lint"));
+  assert.equal(fs.existsSync(path.join(ctx.dir, "HACKED")), false, "check names are never evaluated as shell code");
+  const groups = repeatedFailures(fold(events)[0]);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(groups[0].attempts.map(a => a.head), [HEAD_A, HEAD_B]);
+});
+
+T("merge failure summary stays generic when a failed check has no identity", (t) => {
+  const { r, events } = gate(t, [snap({ statusCheckRollup: [{ conclusion: "FAILURE" }] })]);
+  assert.equal(r.code, 1, r.stderr);
+  assert.equal(events.at(-1).data.summary, "Failed checks: Unknown check");
+  assert.deepEqual(JSON.parse(events.at(-1).data.fingerprint), [["", "FAILURE"]]);
 });
 
 T("merge stops on a conflict with the base branch", (t) => {

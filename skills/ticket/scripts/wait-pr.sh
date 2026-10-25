@@ -20,7 +20,7 @@ last=
 ev() { # status detail: records only when the state changes
   [ -n "${TICKET:-}" ] && [ "$1 $2" != "$last" ] || return 0
   last="$1 $2"
-  "$here/event.sh" "$TICKET" merge "$1" "$2" "pr=$url"     "data={\"ci\":\"${ci:-}\",\"review\":\"${review:-}\",\"mergeable\":\"${mergeable:-}\",\"draft\":\"${draft:-}\"}"
+  "$here/event.sh" "$TICKET" merge "$1" "$2" "pr=$url"     "data={\"ci\":\"${ci:-}\",\"review\":\"${review:-}\",\"mergeable\":\"${mergeable:-}\",\"draft\":\"${draft:-}\"${3:-}}"
 }
 
 merged() {
@@ -64,15 +64,21 @@ deadline=$(( $(date +%s) + timeout * 60 ))
 
 while :; do
   # An empty rollup means CI has not reported yet: never treat it as green.
-  read -r state draft ci mergeable head <<< "$(gh pr view "$url" \
+  IFS=$'\x1f' read -r state draft ci mergeable head failure_fields <<< "$(gh pr view "$url" \
     --json state,isDraft,statusCheckRollup,mergeable,headRefOid --jq '
-    [ .state, (.isDraft | tostring),
+    (.statusCheckRollup | [ .[] | select((.conclusion // .state // "") | test("FAILURE|ERROR|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE"))
+      | [(.name // .context // ""), (.conclusion // .state // "")] ] | sort) as $failed
+    | [ .state, (.isDraft | tostring),
       ( .statusCheckRollup
         | if length == 0 then "pending"
           elif any(.[]; (.conclusion // .state // "") | test("FAILURE|ERROR|CANCELLED|TIMED_OUT|ACTION_REQUIRED|STARTUP_FAILURE")) then "failed"
           elif any(.[]; (.conclusion // .state // "") | test("^SUCCESS$")) and all(.[]; (.conclusion // .state // "") | test("^(SUCCESS|NEUTRAL|SKIPPED)$")) then "green"
           else "pending" end ),
-      .mergeable, .headRefOid ] | join(" ")')"
+      .mergeable, .headRefOid,
+      (if ($failed | length) > 0 then
+        {fingerprint: ($failed | tojson), summary: ("Failed checks: " + ($failed | map(.[0] | if . == "" then "Unknown check" else . end) | unique | join(", "))), head: .headRefOid}
+        | tojson | "," + .[1:-1]
+      else "" end) ] | join("\u001f")')"
 
   # Without branch protection GitHub keeps approvals after new pushes, so only an approval of the current head counts.
   review=$(gh api --paginate --slurp "repos/$repo/pulls/${path##*/}/reviews?per_page=100" --jq '
@@ -100,7 +106,7 @@ while :; do
       continue
     fi
     gh pr checks "$url" >&2 || true
-    ev fail "A required check failed; automatic retry unavailable or already used"
+    ev fail "A required check failed; automatic retry unavailable or already used" "$failure_fields"
     exit 1
   fi
   [ "$review" = changes ] && { echo "Changes requested" >&2; ev fail "Reviewer requested changes"; exit 1; }

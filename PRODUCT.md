@@ -35,6 +35,7 @@ Built around this exact pipeline. It knows the stages, gates and exit codes of t
 ## Capabilities and Constraints
 
 - Data source: the workflow appends JSON-line events (ticket, stage, status, detail, links) to `~/.koutei/events/`. The dashboard reads only those; it does not call git or GitHub.
+- Delivery metadata is event-sourced: full acceptance snapshots require explicit proof labels for passes; optional token budgets and release targets are validated when recorded. Invalid optional metadata is diagnosed and ignored. Local live-ticket budget overrides are preferences, not archived history. Readiness, repeated failures, release grouping and downstream impact stay conservative when history is incomplete; polling is not a new attempt, and completing a dependency does not guarantee every downstream ticket unblocks. No dashboard operation contacts GitHub or performs remote changes.
 - Stages: classify, workspace, implement, cross-review, evidence, PR, review request, merge, staging. Spikes go from implement to Done with a report link; investigations go classify then report.
 - Script outcomes to surface: crossreview pass/fix/incomplete with P1/P2 findings, wait-pr ready/needs-work/timeout with ci, review (approved, stale, changes, none) and mergeable state, wait-staging deployed/failed/missing.
 - Clear archives current event files by date under `~/.koutei/archives/` after confirming the ticket count, then refreshes the live board. New events start fresh histories, including for archived ticket IDs.

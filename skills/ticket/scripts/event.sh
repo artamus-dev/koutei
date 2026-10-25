@@ -13,11 +13,11 @@ mkdir -p "$dir" || exit 0
 
 here=$(cd "$(dirname "$0")" && pwd)
 # Git Bash must preserve dashboard-relative links when launching Windows Node.
-MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:-};link=" node --input-type=module - "$dir" "$here/usage.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
+MSYS2_ARG_CONV_EXCL="${MSYS2_ARG_CONV_EXCL:-};link=" node --input-type=module - "$dir" "$here/usage.mjs" "$here/delivery.mjs" "$@" <<'JS' || echo "event.sh: could not record event" >&2
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-const [dir, usageModule, ticket, stage, status, ...rest] = process.argv.slice(2);
+const [dir, usageModule, deliveryModule, ticket, stage, status, ...rest] = process.argv.slice(2);
 const e = { worktree: process.cwd(), ts: new Date().toISOString(), ticket, stage, status };
 const sessionId = process.env.TICKET_AGENT_SESSION_ID || process.env.CODEX_SESSION_ID;
 if (sessionId) e.sessionId = sessionId;
@@ -52,7 +52,25 @@ for (let attempt = 0; attempt < 20; attempt++) {
   }
 }
 if (!acquired) throw new Error("event log is busy");
-try { fs.appendFileSync(file, JSON.stringify(e) + "\n"); }
+try {
+  if (e.data && typeof e.data === "object" && !Array.isArray(e.data)) {
+    let previous = [];
+    try {
+      const lines = fs.readFileSync(file, "utf8").trim().split(/\r?\n/).filter(Boolean);
+      for (let i = lines.length - 1; i >= 0; i--) {
+        try {
+          const prior = JSON.parse(lines[i]);
+          if (Array.isArray(prior.data?.acceptance)) { previous = prior.data.acceptance; break; }
+        } catch {}
+      }
+    } catch {}
+    const { normalizeDelivery } = await import(pathToFileURL(deliveryModule).href);
+    const normalized = normalizeDelivery(e.data, previous);
+    e.data = normalized.data;
+    for (const diagnostic of normalized.diagnostics) console.error(`event.sh: ${diagnostic}`);
+  }
+  fs.appendFileSync(file, JSON.stringify(e) + "\n");
+}
 finally { fs.rmdirSync(lock); }
 JS
 exit 0

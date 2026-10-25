@@ -16,6 +16,7 @@ function ticket(key, meta, steps, now) {
     status,
     ...(detail ? { detail } : {}),
     ...(i === 0 ? { title: meta.title, type: meta.type, repo: meta.repo, url: ISSUES + key.replace(/\D/g, "") } : {}),
+    ...(i === 0 && DELIVERY_META[key] ? { data: DELIVERY_META[key] } : {}),
     ...extra,
   }));
 }
@@ -30,6 +31,23 @@ const workspace = (ago, branch) => [
 ];
 
 const REVIEW_PASS = { verdict: "pass", findings: [], notes: "" };
+
+const DELIVERY_META = {
+  "PAY-412": {
+    release: "v1.4.0-rc.1", tokenBudget: { limit: 12000, warningPercent: 80 },
+    acceptance: [
+      { id: "AC-1", text: "The empty state appears after loading finishes", status: "pending", evidence: [] },
+      { id: "AC-2", text: "The empty state works at mobile and desktop widths", status: "pending", evidence: [] },
+    ],
+  },
+  "PAY-377": {
+    release: "v1.4.0-rc.1",
+    acceptance: [{ id: "AC-1", text: "The round-up preference survives a reload", status: "pending", evidence: [] }],
+  },
+  "API-77": { release: "v2.1.0-rc.1", tokenBudget: { limit: 8000, warningPercent: 80 } },
+  "PAY-398": { release: "v2.1.0-rc.1" },
+  "SUP-1093": { release: "v2.1.0-rc.1" },
+};
 
 export function demoEvents(now = Date.now()) {
   const app = "acme/app", api = "acme/api", web = "acme/web";
@@ -47,13 +65,19 @@ export function demoEvents(now = Date.now()) {
     [119, "review", "start", "Cross-review round 2"],
     [110, "review", "ok", "Review passed", { data: REVIEW_PASS }],
     [42, "evidence", "start", "Capturing screenshots", { pr: PR(app, 418) }],
-    [40, "evidence", "needs", "Attach 3 screenshots to PR #418, then mark it ready"],
+    [40, "evidence", "needs", "Attach 3 screenshots to PR #418, then mark it ready", {
+      sessionId: "demo-pay-412", usage: { input: 8000, output: 2400, cached: 2000, cacheWrite: 0, total: 10400 },
+      data: { acceptance: [
+        { id: "AC-1", text: "The empty state appears after loading finishes", status: "passed", evidence: [{ label: "Fake empty-state regression: 4 assertions passed", url: JENKINS("app", 241) }] },
+        { id: "AC-2", text: "The empty state works at mobile and desktop widths", status: "pending", evidence: [] },
+      ] },
+    }],
   ], now));
 
   ev.push(...ticket("SUP-1093", { title: "Monthly total off by a cent", type: "bug", repo: api }, [
     ...classify(300),
     ...workspace(297, "sup-1093-monthly-total-rounding"),
-    [294, "implement", "start", "Writing a failing regression test first"],
+    [294, "implement", "start", "Writing a failing regression test first", { data: { blocked: true, dependencies: [{ url: ISSUES + "398", merged: false }] } }],
     [250, "implement", "ok", "Regression test passes after rounding fix"],
     [249, "review", "start", "Cross-review round 1"],
     [240, "review", "ok", "Review passed", { data: REVIEW_PASS }],
@@ -66,10 +90,16 @@ export function demoEvents(now = Date.now()) {
   ev.push(...ticket("API-77", { title: "Rate-limit POST /v1/exports", type: "feature", repo: api }, [
     ...classify(180),
     ...workspace(177, "api-77-export-rate-limit"),
-    [174, "implement", "start", "Adding a token bucket limiter"],
+    [174, "implement", "start", "Adding a token bucket limiter", { data: { blocked: true, dependencies: [{ url: ISSUES + "398", merged: false }] } }],
     [60, "implement", "ok", "Limiter and tests done"],
-    [22, "review", "start", "Cross-review round 1"],
-    [12, "review", "fail", "2 finding(s) to fix", { data: { verdict: "fix", findings: [
+    [50, "review", "start", "Cross-review round 1"],
+    [40, "review", "fail", "Limiter still shares quota across API keys", { data: { head: "demo-head-1", verdict: "fix", findings: [
+      { severity: "P1", path: "src/exports/limit.ts", line: 42, source: "codex", problem: "Limiter keyed by IP instead of API key, so keys behind one NAT share a quota", fix: "Key the bucket by apiKey.id" },
+    ] } }],
+    [38, "implement", "start", "Updating the key lookup"],
+    [24, "implement", "ok", "Key lookup changed; retrying review"],
+    [22, "review", "start", "Cross-review round 2"],
+    [12, "review", "fail", "2 finding(s) to fix", { sessionId: "demo-api-77", usage: { input: 7000, output: 2000, cached: 1000, cacheWrite: 0, total: 9000 }, data: { head: "demo-head-2", verdict: "fix", findings: [
       { severity: "P1", path: "src/exports/limit.ts", line: 42, source: "coderabbit", problem: "Limiter keyed by IP instead of API key, so keys behind one NAT share a quota", fix: "Key the bucket by apiKey.id" },
       { severity: "P2", path: "src/exports/limit.ts", line: 77, source: "codex", problem: "Retry-After is sent in milliseconds", fix: "Send whole seconds" },
     ], notes: "" } }],
@@ -121,7 +151,9 @@ export function demoEvents(now = Date.now()) {
     [1494, "implement", "start", "Adding the toggle and settings API"],
     [1400, "implement", "ok", "Toggle and tests done"],
     [1399, "review", "ok", "Review passed", { data: REVIEW_PASS }],
-    [1380, "evidence", "ok", "Screenshots and a short clip attached"],
+    [1380, "evidence", "ok", "Screenshots and a short clip attached", { data: { acceptance: [
+      { id: "AC-1", text: "The round-up preference survives a reload", status: "passed", evidence: [{ label: "Fake preference persistence test passed; capture attached", url: JENKINS("app", 230) }] },
+    ] } }],
     [1378, "pr", "ok", "PR #409 ready for review", { pr: PR(app, 409) }],
     [1377, "ask", "ok", "Review request posted to #code-review"],
     [1300, "merge", "ok", "Squash-merged 9b1d7e4, branch deleted"],

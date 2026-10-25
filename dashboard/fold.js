@@ -72,6 +72,28 @@ export function fold(events) {
     if (Array.isArray(e.data?.dependencies) && typeof e.data.blocked === 'boolean') {
       t.dependencies = e.data.dependencies.filter(d => d && !d.merged && typeof d.url === 'string');
     }
+    if (Object.hasOwn(e.data || {}, "acceptance") && Array.isArray(e.data.acceptance)) {
+      const ids = new Set();
+      const items = e.data.acceptance.map(item => {
+        if (!item || typeof item.id !== "string" || !item.id.trim() || ids.has(item.id) || typeof item.text !== "string" || !item.text.trim() || !["pending", "passed", "failed"].includes(item.status) || !Array.isArray(item.evidence)) return null;
+        ids.add(item.id);
+        const evidence = item.evidence.filter(p => p && typeof p.label === "string" && p.label.trim() && (p.url === undefined || typeof p.url === "string" && /^(?:https?:\/\/|\/reports\/[A-Za-z0-9][A-Za-z0-9_-]*\.(?:html|md)$)/i.test(p.url)));
+        const old = t.acceptance?.find(previous => previous.id === item.id);
+        const priorProof = new Set(old?.evidence?.map(p => JSON.stringify([p.label.trim(), p.url ?? ""])));
+        const stale = old && old.text !== item.text && !evidence.some(p => !priorProof.has(JSON.stringify([p.label.trim(), p.url ?? ""])));
+        return { id: item.id, text: item.text, status: item.status === "passed" && (!evidence.length || stale) ? "pending" : item.status, evidence: stale ? [] : evidence };
+      });
+      if (items.every(Boolean)) t.acceptance = items;
+    }
+    if (Object.hasOwn(e.data || {}, "tokenBudget")) {
+      const b = e.data.tokenBudget;
+      if (b === null) delete t.tokenBudget;
+      else if (b && Number.isSafeInteger(b.limit) && b.limit > 0 && (b.warningPercent === undefined || Number.isInteger(b.warningPercent) && b.warningPercent >= 1 && b.warningPercent <= 99)) t.tokenBudget = { limit: b.limit, warningPercent: b.warningPercent ?? 80 };
+    }
+    if (Object.hasOwn(e.data || {}, "release")) {
+      if (e.data.release === null) delete t.release;
+      else if (typeof e.data.release === "string" && e.data.release.trim()) t.release = e.data.release.trim();
+    }
     if (typeof e.sessionId === "string" && e.sessionId.trim() && e.sessionId !== t.sessionId) {
       delete t.heartbeat;
       delete t.model;
@@ -81,13 +103,14 @@ export function fold(events) {
     for (const k of ["sessionId", "model", "harness", "reasoning"]) {
       if (typeof e[k] === "string" && e[k].trim()) t[k] = e[k];
     }
-    if (e.sessionId && e.usage && ["input", "output", "cached", "cacheWrite", "total"].every(k => Number.isSafeInteger(e.usage[k]) && e.usage[k] >= 0) && e.usage.total === e.usage.input + e.usage.output && e.usage.cached + e.usage.cacheWrite <= e.usage.input) {
+    if (e.sessionId && e.usage && ["input", "output", "cached", "cacheWrite", "total"].every(k => Number.isSafeInteger(e.usage[k]) && e.usage[k] >= 0) && Number.isSafeInteger(e.usage.input + e.usage.output) && e.usage.total === e.usage.input + e.usage.output && e.usage.cached + e.usage.cacheWrite <= e.usage.input) {
       t.usageBySession ||= {};
       Object.defineProperty(t.usageBySession, e.sessionId, { value: e.usage, configurable: true, enumerable: true });
-      t.usage = Object.values(t.usageBySession).reduce((sum, usage) => {
+      const usageTotal = Object.values(t.usageBySession).reduce((sum, usage) => {
         for (const key of Object.keys(sum)) sum[key] += usage[key];
         return sum;
       }, { input: 0, output: 0, cached: 0, cacheWrite: 0, total: 0 });
+      t.usage = Object.values(usageTotal).every(Number.isSafeInteger) ? usageTotal : undefined;
     }
     t.events.push(e);
     t.updated = e.ts;
@@ -240,11 +263,121 @@ export function ticketMatches(t, { q = "", status = "all", type = "all", repo = 
   return true;
 }
 
+export function acceptanceSummary(t) {
+  const items = t.acceptance;
+  return { recorded: Array.isArray(items), total: items?.length || 0, passed: items?.filter(i => i.status === "passed" && i.evidence?.some(p => p.label?.trim())).length || 0, missing: items?.filter(i => i.status === "pending" || i.status === "passed" && !i.evidence?.some(p => p.label?.trim())).length || 0, failed: items?.filter(i => i.status === "failed").length || 0 };
+}
+
+function issueIdentity(t) {
+  const match = typeof t.url === "string" && t.url.match(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)(?:[/?#]|$)/i);
+  if (match) return `${match[1].toLowerCase()}#${match[2]}`;
+  const id = String(t.id || "");
+  return id.includes("#") ? id.toLowerCase() : t.repo ? `${t.repo.toLowerCase()}#${id}` : id;
+}
+
+export function rankNeeds(tickets) {
+  const byId = new Map(tickets.map(t => [issueIdentity(t), t]));
+  const downstream = new Map();
+  for (const t of tickets) for (const dep of t.dependencies || []) {
+    const key = issueIdentity({ url: dep.url });
+    if (byId.has(key)) {
+      if (!downstream.has(key)) downstream.set(key, new Set());
+      downstream.get(key).add(issueIdentity(t));
+    }
+  }
+  return tickets.filter(t => t.needsYou).map(t => {
+    const root = issueIdentity(t), seen = new Set(), queue = [...(downstream.get(root) || [])];
+    while (queue.length) {
+      const id = queue.shift();
+      if (id === root || seen.has(id)) continue;
+      seen.add(id);
+      queue.push(...(downstream.get(id) || []));
+    }
+    return { ...t, downstreamCount: seen.size, downstreamIds: [...seen].map(id => byId.get(id).id).sort() };
+  }).sort((a, b) => b.downstreamCount - a.downstreamCount || Date.parse(a.stageStart || a.created) - Date.parse(b.stageStart || b.created) || String(a.id).localeCompare(String(b.id)));
+}
+
+function failureGroups(t) {
+  const groups = new Map();
+  const attemptByStage = new Map();
+  let priorStage = "";
+  for (const e of t.events || []) {
+    if (!STAGES.includes(e.stage)) continue;
+    const prior = attemptByStage.get(e.stage) || { n: 0, status: "" };
+    if (["start", "wait"].includes(e.status) && (prior.status !== "start" && prior.status !== "wait" || priorStage !== e.stage)) prior.n++;
+    if (!prior.n) prior.n = 1;
+    const attempt = `${e.data?.attempt ?? prior.n}:${e.data?.head || e.head || ""}`;
+    const failures = e.stage === "review" && Array.isArray(e.data?.findings)
+      ? e.data.findings.filter(f => f && typeof f.problem === "string" && f.problem.trim() && !(e.status === "ok" && f.severity === "P3")).map(f => ({ key: `${f.path || ""}:${f.problem}`, summary: f.problem, detail: `${f.path || "Review"}: ${f.problem}`, link: f.url || e.link }))
+      : e.status === "fail" ? [{ key: String(e.data?.fingerprint || e.detail || "Failure"), summary: String(e.data?.summary || e.detail || "Failure"), detail: e.detail || "Failure", link: e.link }] : [];
+    for (const f of failures) {
+      const key = `${e.stage}:${f.key}`;
+      if (!groups.has(key)) groups.set(key, { stage: e.stage, summary: f.summary, resolved: false, attempts: [], lastAttempt: "" });
+      const group = groups.get(key);
+      if (group.lastAttempt !== attempt) {
+        group.attempts.push({ ts: e.ts, detail: f.detail, ...(f.link ? { link: f.link } : {}), ...(e.data?.head || e.head ? { head: e.data?.head || e.head } : {}) });
+        group.lastAttempt = attempt;
+      }
+      group.resolved = false;
+    }
+    if (e.status === "ok" || e.stage === "review" && Array.isArray(e.data?.findings)) {
+      const active = new Set(failures.map(f => `${e.stage}:${f.key}`));
+      for (const [key, group] of groups) if (group.stage === e.stage && !active.has(key)) group.resolved = true;
+    }
+    prior.status = e.status;
+    attemptByStage.set(e.stage, prior);
+    priorStage = e.stage;
+  }
+  return [...groups.values()].map(({ lastAttempt, attempts, ...g }) => ({ ...g, count: attempts.length, attempts }));
+}
+
+export function repeatedFailures(t) {
+  return failureGroups(t).filter(g => g.count >= 2);
+}
+
+export function budgetState(t) {
+  const b = t.tokenBudget;
+  if (!b || !Number.isSafeInteger(b.limit) || b.limit <= 0 || !Number.isInteger(b.warningPercent) || b.warningPercent < 1 || b.warningPercent > 99) return { level: "none", limit: null, warningPercent: null, used: null, percent: null };
+  const used = t.usage?.total;
+  if (!Number.isSafeInteger(used) || used < 0) return { level: "unknown", limit: b.limit, warningPercent: b.warningPercent, used: null, percent: null };
+  const percent = used / b.limit * 100;
+  return { level: used >= b.limit ? "exceeded" : percent >= b.warningPercent ? "warning" : "ok", limit: b.limit, warningPercent: b.warningPercent, used, percent };
+}
+
+export function releaseGroups(tickets) {
+  const groups = new Map();
+  for (const ticket of tickets) {
+    if (!["feature", "bug"].includes(ticket.type)) continue;
+    const repo = ticket.repo || "", release = ticket.release || "", key = JSON.stringify([repo, release]);
+    if (!groups.has(key)) groups.set(key, { repo, release, tickets: [], ready: 0, total: 0 });
+    const proof = acceptanceSummary(ticket), blockers = [];
+    if (ticket.stages?.merge?.status !== "ok") blockers.push("Merge not recorded");
+    if (ticket.stages?.staging?.status !== "ok") blockers.push("Staging not recorded");
+    if (!proof.recorded || proof.missing || proof.failed) blockers.push("Acceptance proof missing or failed");
+    if (ticket.requests?.length) blockers.push("Unresolved request");
+    if (ticket.dependencies?.length) blockers.push("Unresolved dependency");
+    if (ticket.status === "needs") blockers.push("Needs attention");
+    if (ticket.status === "fail" || failureGroups(ticket).some(f => !f.resolved)) blockers.push("Current failure");
+    const group = groups.get(key);
+    group.tickets.push({ ticket, ready: !blockers.length, blockers });
+    group.total++;
+    if (!blockers.length) group.ready++;
+  }
+  return [...groups.values()].sort((a, b) => a.repo.localeCompare(b.repo) || a.release.localeCompare(b.release));
+}
+
+export function releaseSummary(group) {
+  return [`${group.repo || "Unknown repo"} / ${group.release || "Unassigned"}: ${group.ready}/${group.total} ready`, ...group.tickets.map(({ ticket, ready, blockers }) => [
+    `${ticket.id}: ${ready ? "Ready" : "Blocked"}`, `PR: ${ticket.pr || "Unavailable"}`, `Staging: ${ticket.stagingUrl || "Unavailable"}`,
+    `Evidence: ${ticket.acceptance?.flatMap(item => item.evidence || []).map(p => p.url || p.label).join(", ") || "Unavailable"}`,
+    blockers.length && `Blockers: ${blockers.join(", ")}`,
+  ].filter(Boolean).join(" | "))].join("\n");
+}
+
 export function notificationReason(t) {
-  if (t.needsYou) return t.needsDetail;
-  if (t.status === "fail") return t.detail || "Check failed";
-  if (t.stagingUrl) return "Staging deployed";
-  return "";
+  const action = t.needsYou ? t.needsDetail : t.status === "fail" ? t.detail || "Check failed" : t.stagingUrl ? "Staging deployed" : "";
+  const budget = budgetState(t);
+  return [action, budget.level === "warning" ? "Token budget warning" : budget.level === "exceeded" ? "Token budget exceeded" : ""].filter(Boolean).join(" · ");
 }
 
 // Count each recorded interval once, including retries within a stage.
