@@ -824,6 +824,26 @@ T("prerelease numbers the next candidate and bumps patch for fixes only", (t) =>
   assert.ok(r.stdout.includes("tag:      v1.2.4-rc.2 (patch)"), r.stdout);
 });
 
+T("prerelease --expected-sha releases only the tested default branch head", (t) => {
+  const { ctx, clone } = releaseRepo(t);
+  const testedSha = readState(ctx).branchSha;
+  const r = sh(ctx, PRERELEASE, ["--yes", "--expected-sha", testedSha], { cwd: clone });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(readState(ctx).releases[0].target, testedSha);
+});
+
+T("prerelease refuses when the default branch moves after CI", (t) => {
+  const { ctx, clone } = releaseRepo(t);
+  const testedSha = readState(ctx).branchSha;
+  const nextSha = commit(ctx, clone, "next.txt", "fix: landed after CI");
+  git(ctx, clone, "push", "-q", "origin", "main");
+  patchState(ctx, { branchSha: nextSha });
+  const r = sh(ctx, PRERELEASE, ["--yes", "--expected-sha", testedSha], { cwd: clone });
+  assert.equal(r.code, 1, r.stderr);
+  assert.match(r.stderr, /Refusing: main moved from tested commit .*; rerun CI/);
+  assert.equal(readState(ctx).releases, undefined);
+});
+
 T("prerelease picks the next candidate number after the highest existing one", (t) => {
   const { ctx, clone } = releaseRepo(t, { commits: ["fix: handle null"] });
   git(ctx, clone, "tag", "v1.2.4-rc.2");
