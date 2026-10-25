@@ -20,6 +20,14 @@ For token usage, export `TICKET_AGENT_USAGE` as the runtime's JSON usage object 
 <skill>/scripts/event.sh <id> <stage> <status> "<one-line detail>" [key=value ...]
 ```
 
+### Delivery metadata
+
+Put delivery snapshots in `data` on the workflow event that records them. Keep the full classification decision (`ui` and `uiReason`) on classification events. When a user supplies a target release, record it as `data={"release":"v1.4.0-rc.1"}`; omit it when unknown and use `null` only to clear a previously recorded value. A token budget is optional: `data={"tokenBudget":{"limit":50000,"warningPercent":80}}`; omit `warningPercent` for 80%, and use `tokenBudget:null` to clear it. Budgets describe a limit and warning threshold, not measured usage.
+
+Acceptance criteria use a full snapshot: `data={"acceptance":[{"id":"AC-1","text":"...","status":"pending","evidence":[]}]}`. Preserve stable IDs and include every criterion in each update; an empty array explicitly records no criteria, while missing metadata means unknown. A changed criterion text loses prior status and evidence unless fresh evidence is supplied in that snapshot. A `passed` criterion requires a nonempty evidence label describing a test command/result or artifact; an optional `url` may use HTTP(S) or the dashboard's restricted `/reports/<name>.html` or `.md` route. Issue checkboxes and generic stage success never prove a criterion. Record explicit test/result or artifact evidence as implementation proceeds and at the evidence stage.
+
+Record retries as existing `fail` events/findings, not extra polling events. Include `data.attempt` or `data.head` when already available (for example a stage re-entry or reviewed commit); do not make extra API calls just to obtain them. Same-attempt polling snapshots are one attempt. Readiness and downstream counts are conservative summaries of recorded events and dependencies: downstream tickets are not necessarily all unblocked when one ticket completes. Dashboard preferences such as budget overrides are local to the live ticket and are not recorded history. The dashboard performs no automatic remote operations.
+
 - Stages: `classify workspace implement review evidence pr ask merge staging done`.
 - Statuses: `start` (you are working), `wait` (an external system), `needs` (the user must act; the detail says exactly what), `ok`, `fail` (you are retrying), `skip`.
 - On the first event, pass `title= type= repo= url=`. On the PR step, pass `pr=<url>`.

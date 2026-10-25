@@ -1,4 +1,4 @@
-import { STAGES, STAGE_LABELS, STAGE_GATES, PATHS, TYPES, stageLabel, fold, timerLevel, elapsed, leadTime, fmtDur, agentHealth, resumePrompt, ticketMatches, notificationReason, timeBreakdown } from "./fold.js";
+import { STAGES, STAGE_LABELS, STAGE_GATES, PATHS, TYPES, stageLabel, fold, timerLevel, elapsed, leadTime, fmtDur, agentHealth, resumePrompt, ticketMatches, notificationReason, timeBreakdown, acceptanceSummary, rankNeeds, repeatedFailures, budgetState, releaseGroups, releaseSummary } from "./fold.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -299,7 +299,7 @@ function paintBell() {
 }
 
 function ingest(events) {
-  const next = fold(events);
+  const next = fold(events).map(withLocalBudget);
   dingOnChange(next);
   const prev = state.byId;
   const changed = new Set();
@@ -370,14 +370,22 @@ function animateSlips(changed, added) {
 }
 
 /* Slips */
-function ariaName(t) { return `${t.id}, ${t.title || "Untitled ticket"}, ${stationOf(t)}, ${statusWord(t).toLowerCase()}${t.needsDetail || t.detail ? `: ${t.needsDetail || t.detail}` : ""}`; }
+function ariaName(t) {
+  const budget = budgetState(t);
+  return `${t.id}, ${t.title || "Untitled ticket"}, ${stationOf(t)}, ${statusWord(t).toLowerCase()}${t.needsDetail || t.detail ? `: ${t.needsDetail || t.detail}` : ""}${["warning", "exceeded"].includes(budget.level) ? `, token budget ${budget.level}` : ""}`;
+}
+
+function budgetBadge(t) {
+  const budget = budgetState(t);
+  return ["warning", "exceeded"].includes(budget.level) && h("span", { class: "pill warn" }, `Token budget ${budget.level}`);
+}
 
 function slipBase(t, scope, children) {
   return h("button", {
     class: `slip type-${t.type}${t.needsYou ? " needs" : ""}${state.selected === t.id ? " selected" : ""}`,
     type: "button", "aria-label": ariaName(t), "aria-current": state.selected === t.id ? "true" : null,
     dataset: { ticket: t.id, stage: t.stage, scope },
-  }, children);
+  }, children, budgetBadge(t));
 }
 
 const statusOf = (t) => (t.needsYou ? "needs" : t.status);
@@ -407,6 +415,7 @@ function needsSlip(t) {
     h("span", { class: "slip-top" }, h("span", { class: "slip-id" }, t.id), timerEl("chip", t, { title: "Waiting at this station" })),
     h("span", { class: "ask" }, t.needsDetail),
     h("span", { class: "stn" }, stationOf(t)),
+    h("span", { class: "note" }, `Affects ${t.downstreamCount} downstream ${t.downstreamCount === 1 ? "ticket" : "tickets"}`),
   ]);
 }
 
@@ -417,8 +426,7 @@ function skeletonSlip() {
 
 /* Needs-you strip */
 function renderNeeds() {
-  const list = state.loaded && state.status !== "done" ? state.tickets.filter((t) => t.needsYou && matches(t, true)) : [];
-  list.sort((a, b) => Date.parse(a.stageStart) - Date.parse(b.stageStart));
+  const list = state.loaded && state.status !== "done" ? rankNeeds(state.tickets).filter((t) => matches(t, true)) : [];
   $("#needs").hidden = list.length === 0;
   $("#needs-count").textContent = String(list.length);
   $("#needs-row").replaceChildren(...list.map(needsSlip));
@@ -553,7 +561,7 @@ function listRow(t) {
     h("td", { class: "td-status" }, statusLine(t)),
     h("td", {}, timerEl("station", t, { cls: "mono plain" })),
     h("td", {}, timerEl("lead", t, { cls: "mono" })),
-    h("td", { class: "mono" }, t.usage ? t.usage.total.toLocaleString() : "Unavailable"),
+    h("td", { class: "mono" }, t.usage ? t.usage.total.toLocaleString() : "Unavailable", budgetBadge(t)),
     h("td", {}, prCell(t)),
     h("td", {}, timerEl("updated", t, { cls: "dim" })));
 }
@@ -636,6 +644,46 @@ function updateControls() {
   }
   $("#panel-rail").hidden = state.archivesOpen || state.view !== "rail";
   $("#panel-list").hidden = state.archivesOpen || state.view !== "list";
+  $("#panel-release").hidden = state.archivesOpen || state.view !== "release";
+}
+
+function budgetKey(t) {
+  return `koutei.budget:${encodeURIComponent(t.repo)}:${encodeURIComponent(t.id)}:${encodeURIComponent(t.created)}`;
+}
+
+function withLocalBudget(t) {
+  try {
+    const value = localStorage.getItem(budgetKey(t));
+    if (value !== null) {
+      const budget = JSON.parse(value);
+      if (Number.isSafeInteger(budget.limit) && budget.limit > 0 && Number.isInteger(budget.warningPercent) && budget.warningPercent >= 1 && budget.warningPercent <= 99) return { ...t, tokenBudget: budget };
+    }
+  } catch {}
+  return t;
+}
+
+function renderRelease() {
+  const root = $("#panel-release");
+  const groups = releaseGroups(state.tickets).map(g => ({ ...g, visible: g.tickets.filter(({ ticket }) => matches(ticket)) })).filter(g => g.visible.length);
+  root.replaceChildren(h("h2", {}, "Release readiness"), h("p", { class: "note" }, "Based on recorded events. Missing proof and delivery checks remain blockers. Totals and copied summaries include all tickets in each matching release."),
+    ...groups.map(g => {
+      const copy = h("p", { class: "note", role: "status" });
+      const summary = h("textarea", { class: "release-summary", readonly: true, "aria-label": `Summary for ${g.repo} ${g.release || "Unassigned"}`, hidden: true }, releaseSummary(g));
+      return h("section", { class: "release-group" },
+        h("h3", {}, `${g.repo || "Unknown repo"} · ${g.release || "Unassigned"}`),
+        h("p", { class: "mono" }, `${g.ready}/${g.total} ready${g.visible.length < g.total ? ` · ${g.visible.length} matching` : ""}`),
+        h("button", { type: "button", class: "session-copy", onclick: async () => {
+          try { await navigator.clipboard.writeText(releaseSummary(g)); copy.textContent = "Summary copied"; summary.hidden = true; }
+          catch { summary.hidden = false; summary.focus(); summary.select(); copy.textContent = "Select the summary below and copy it."; }
+        } }, "Copy summary"), copy, summary,
+        h("ul", {}, g.visible.map(({ ticket: t, ready, blockers }) => h("li", {},
+          h("button", { type: "button", dataset: { ticket: t.id, scope: "release" } }, `${t.id} · ${t.title || "Untitled ticket"}`),
+          h("span", { class: `pill ${ready ? "ok" : "warn"}` }, ready ? "Ready" : "Blocked"),
+          t.pr && extLink(t.pr, "PR"),
+          t.stagingUrl && extLink(t.stagingUrl, "Staging"),
+          blockers.length > 0 && h("ul", { class: "release-blockers" }, blockers.map(b => h("li", {}, b)))))));
+    }),
+    ...(!groups.length ? [h("p", {}, "No feature or bug tickets match these filters.")] : []));
 }
 
 /* Receipt */
@@ -692,6 +740,9 @@ function receiptEl(t) {
   const hasStaging = t.path.includes("staging") || t.stages.staging;
   const copyStatus = h("p", { class: "note", role: "status", "aria-live": "polite" });
   const sessionCopyStatus = h("p", { class: "note", role: "status" });
+  const acceptance = acceptanceSummary(t);
+  const budget = budgetState(t);
+  const failures = repeatedFailures(t);
   const copySession = async (e) => {
     const button = e.currentTarget;
     button.disabled = true;
@@ -759,6 +810,49 @@ function receiptEl(t) {
         h("dt", {}, ({ implement: "Implementation", review: "Cross-review", approval: "Human / review wait", deploy: "Deployment", other: "Other stages" })[key]),
         h("dd", { class: "mono", dataset: { timeKey: key } }, ms ? fmtDur(ms) : "0m"))))),
     h("hr", { class: "perf" }),
+    h("section", { class: "r-sec acceptance" }, h("h3", {}, "Acceptance"),
+      h("p", { class: "note" }, !acceptance.recorded ? "Criteria not recorded" : acceptance.total === 0 ? "No criteria recorded" : `${acceptance.passed}/${acceptance.total} passed · ${acceptance.failed} failed · ${acceptance.missing} missing proof`),
+      acceptance.recorded && h("ol", {}, t.acceptance.map(item => h("li", {},
+        h("strong", {}, `${item.id} · ${item.status === "passed" ? "Passed" : item.status === "failed" ? "Failed" : "Missing proof"}`),
+        h("p", {}, item.text),
+        item.evidence?.length ? h("ul", {}, item.evidence.map(proof => h("li", {}, proof.url ? extLink(proof.url, proof.label) : proof.label))) : h("p", { class: "note" }, "No proof recorded"))))),
+    failures.length > 0 && h("section", { class: "r-sec failures" }, h("h3", {}, "Repeated failures"),
+      ...failures.map(f => h("div", { class: "finding" },
+        h("strong", {}, `${stageLabel(f.stage, t.type)} · ${f.summary} · ${f.count} attempts${f.resolved ? " · Resolved" : ""}`),
+        h("ol", {}, f.attempts.map(a => h("li", {},
+          h("time", { datetime: a.ts }, fmtOpened(a.ts)), ` · ${a.detail}`,
+          a.head && h("span", { class: "mono" }, ` · head ${a.head}`),
+          a.link && h("span", {}, " · ", extLink(a.link)))))))),
+    h("section", { class: "r-sec budget" }, h("h3", {}, "Token budget"),
+      h("p", { class: "note" }, budget.level === "none" ? "No budget set" : budget.level === "unknown" ? `Usage unknown · limit ${budget.limit.toLocaleString()}` : `${budget.used.toLocaleString()} / ${budget.limit.toLocaleString()} tokens · ${budget.percent.toLocaleString(undefined, { maximumFractionDigits: 1 })}% · ${budget.level}`),
+      !state.archived && h("form", { class: "budget-form", onsubmit: e => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const limit = Number(form.elements.limit.value);
+        const warningPercent = Number(form.elements.warningPercent.value);
+        if (!Number.isSafeInteger(limit) || limit <= 0 || !Number.isInteger(warningPercent) || warningPercent < 1 || warningPercent > 99) { form.reportValidity(); return; }
+        try { localStorage.setItem(budgetKey(t), JSON.stringify({ limit, warningPercent })); }
+        catch { form.querySelector("[role=status]").textContent = "Could not save budget locally."; return; }
+        const updated = withLocalBudget(t);
+        state.byId.set(t.id, updated);
+        state.tickets = state.tickets.map(x => x.id === t.id ? updated : x);
+        receiptSig = "";
+        render();
+      } },
+        h("label", {}, "Limit", h("input", { name: "limit", type: "number", min: "1", max: String(Number.MAX_SAFE_INTEGER), step: "1", required: true, value: t.tokenBudget?.limit || "" })),
+        h("label", {}, "Warn at %", h("input", { name: "warningPercent", type: "number", min: "1", max: "99", step: "1", required: true, value: t.tokenBudget?.warningPercent || 80 })),
+        h("button", { type: "submit", class: "session-copy" }, "Save budget"),
+        h("button", { type: "button", onclick: () => {
+          try { localStorage.removeItem(budgetKey(t)); }
+          catch { return; }
+          const recorded = fold(t.events)[0];
+          const updated = recorded || t;
+          state.byId.set(t.id, updated);
+          state.tickets = state.tickets.map(x => x.id === t.id ? updated : x);
+          receiptSig = "";
+          render();
+        } }, "Use recorded budget"),
+        h("p", { class: "note", role: "status" }))),
     (t.sessionId || t.model || t.harness || t.reasoning || t.usage) && h("section", { class: "r-sec" },
       h("h3", {}, "Agent"),
       t.harness && h("p", {}, "Harness: ", h("span", {}, t.harness)),
@@ -864,12 +958,13 @@ function syncFromHash() {
 function render() {
   updateControls();
   renderNeeds();
+  if (state.view === "release") renderRelease();
   if (state.archivesOpen) { $("#needs").hidden = true; renderArchives(); }
   const msg = messageEl();
   if (state.view === "rail") {
     renderRail();
     $("#rail-msg").replaceChildren(...(msg ? [msg] : []));
-  } else {
+  } else if (state.view === "list") {
     renderList();
     $("#list-msg").replaceChildren(...(msg ? [msg] : []));
   }

@@ -458,6 +458,12 @@ export TICKET_AGENT_USAGE='{"input_tokens":100,"cache_read_input_tokens":400,"ca
 
 Both examples produce 1,200 total tokens. Cached reads and cache writes are included in displayed input, never added twice. Refresh the snapshot before recording an event. Repeated snapshots replace the current session's counts; resumed sessions add their own counts. Unknown usage displays Unavailable. Runtime usage must be supplied by the agent or host; the dashboard does not scan private transcripts or infer reasoning settings from the model name. See [Codex JSON output](https://developers.openai.com/codex/noninteractive) and [Claude programmatic output](https://code.claude.com/docs/en/headless).
 
+### Delivery planning
+
+Ticket event data can record full acceptance snapshots, an optional token budget, and a target release. Criteria start pending; a pass requires explicit test/result or artifact evidence, never an issue checkbox or generic successful stage. Invalid optional metadata is diagnosed and ignored without stopping event recording. Live tickets can have a localStorage budget override keyed by repository, issue ID and creation time; it does not rewrite history or apply to archives. Budget alerts are based on recorded token usage and do not estimate unavailable usage.
+
+Release groups use the recorded repository and release; untagged features and bugs appear under **Unassigned**, while spikes and investigations are excluded. Readiness requires recorded merge and staging success, proved criteria, and no current unresolved request, dependency or failure. Missing proof or a missing gate is shown as a blocker. Needs you ranks tickets by unique transitive downstream count, then oldest wait; cycles and self references do not count, and completion does not promise that every downstream ticket is immediately unblocked. Repeated failures group matching review findings or CI/stage failures across distinct recorded attempts; repeated polling within one attempt does not count again, and a failure clears only on explicit later pass or fresh review results. These summaries use event history only. The dashboard does not contact GitHub or perform remote operations.
+
 ### Dependencies, reverts and evidence
 
 Put `Depends on #42` (or `owner/repo#42`, or a full issue URL) in an issue. The ticket workflow records blockers in Needs you and uses a single unambiguous same-repository dependency branch as the stack base. Dependencies must have merged PRs before review/merge proceeds; rebase and re-review against the final base afterward.
