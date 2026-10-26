@@ -71,7 +71,7 @@ async function reachable(transport) {
 const rabbitRequired = env.SKIP_CODERABBIT !== "1";
 for (const cmd of ["git", "gh", "node", "jq", "ocr", "codex", "coderabbit"]) {
   const result = command(cmd, ["--version"]);
-  report(`CLI ${cmd}`, result.status === 0 ? "ok" : "missing", `Install ${cmd}; see ${setup} and README.md#setup-macos`, cmd !== "coderabbit" || rabbitRequired);
+  report(`CLI ${cmd}`, result.status === 0 ? "ok" : "missing", `Install ${cmd}; see ${setup} and README.md#setup`, cmd !== "coderabbit" || rabbitRequired);
 }
 for (const [cmd, args, fix] of [["gh", ["auth", "status"], "gh auth login"], ["codex", ["login", "status"], "codex login"], ["coderabbit", ["auth", "status"], "coderabbit auth login"]]) {
   report(`Authentication ${cmd}`, command(cmd, args).status === 0 ? "ok" : "not authenticated", `Run ${fix}`, cmd !== "coderabbit" || rabbitRequired);

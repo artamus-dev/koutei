@@ -65,8 +65,8 @@ test("invalid evidence URLs cannot prove a pass; restricted report links can", (
 });
 
 test("event.sh preserves prior acceptance across malformed history lines", t => {
-  const bash = "C:/Program Files/Git/bin/bash.exe";
-  if (!fs.existsSync(bash)) return t.skip("Git Bash unavailable at the configured path");
+  const bash = process.env.E2E_BASH || (process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "bash");
+  if (spawnSync(bash, ["-c", "true"]).status !== 0) return t.skip(`bash unavailable at ${bash}`);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "koutei-delivery-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const event = path.resolve("skills/ticket/scripts/event.sh");

@@ -2,14 +2,14 @@
 
 Paste a ticket into Claude Code (or Codex) and get from implementation to a merged PR and a "ready to test in staging" ping, with Codex as an independent reviewer. A second command cuts a GitHub pre-release with a changelog.
 
-The ticket workflow works with CI providers such as Jenkins through the GitHub Checks they publish. This repository uses GitHub Actions for its own tests and manual pre-releases. Everything else is `git`, `gh`, and small bash scripts that run on macOS's stock bash 3.2.
+The ticket workflow works with CI providers such as Jenkins through the GitHub Checks they publish. This repository uses GitHub Actions for its own tests and manual pre-releases. Everything else is `git`, `gh`, and small bash scripts that run on Linux and on macOS's stock bash 3.2.
 
 It also works the other side of review: **review duty** watches for PRs you are asked to review, reviews them for you, and reports back in Slack. It approves only trivial, clean PRs.
 
 ![The koutei rail: paste a ticket, then classify, implement, cross-review, evidence, pull request, ask review, merge, staging](docs/images/how-it-works.png)
 
 - [How it works](#how-it-works)
-- [Setup (macOS)](#setup-macos)
+- [Setup (macOS, Linux)](#setup)
 - [Usage](#usage)
 - [Review duty](#review-duty)
 - [Chat: Slack, Teams](#chat-slack-teams)
@@ -58,12 +58,25 @@ flowchart TD
 
 Why the review is split like that: Codex's read-only sandbox blocks the network calls and cache writes that OCR and CodeRabbit need. So the script runs those two on the host, writes their output to files, and Codex reads the files while reviewing the diff itself. Codex never edits code; the implementing agent fixes the findings.
 
-## Setup (macOS)
+## Setup
 
-1. Install the tools:
+Works on macOS and Linux (Windows through Git Bash).
+
+1. Install the tools. On macOS:
 
    ```sh
    brew install gh node git jq
+   ```
+
+   On Linux, use your package manager for `git`, `jq`, Node.js 18+ and [`gh`](https://github.com/cli/cli/blob/trunk/docs/install_linux.md). For example on Debian or Ubuntu (older releases need GitHub's apt repository for `gh`, and NodeSource or `nvm` when the distro's Node.js is older than 18):
+
+   ```sh
+   sudo apt install git jq nodejs npm gh
+   ```
+
+   Then, on either system (on Linux, use `nvm` or set `npm config set prefix ~/.local` if global installs need root):
+
+   ```sh
    npm i -g @openai/codex @anthropic-ai/claude-code @alibaba-group/open-code-review @playwright/cli
    curl -fsSL https://cli.coderabbit.ai/install.sh | sh
    ```
@@ -94,7 +107,7 @@ Why the review is split like that: Codex's read-only sandbox blocks the network 
    SKIP_CODERABBIT=1 node ~/projects/koutei/scripts/doctor.mjs
    ```
 
-5. Connect chat (see [Chat](#chat-slack-teams)). In Claude, authorize the Slack connector (`/mcp`, or claude.ai connector settings). In Codex, enable the Slack app under connectors. Invite it to `#code-review`. For headless runs (review duty, launchd), also create a Slack app with a bot token, or a Teams Workflows webhook.
+5. Connect chat (see [Chat](#chat-slack-teams)). In Claude, authorize the Slack connector (`/mcp`, or claude.ai connector settings). In Codex, enable the Slack app under connectors. Invite it to `#code-review`. For headless runs (review duty, launchd or systemd), also create a Slack app with a bot token, or a Teams Workflows webhook.
 
 6. Make Jenkins report to GitHub. Install the Jenkins *GitHub Checks* plugin so PR builds show up in `gh pr checks`. Then publish a dedicated check after the staging deploy, on the commit that was deployed:
 
@@ -225,7 +238,7 @@ node skills/review-duty/scripts/review-duty.mjs --dry-run      # print what it w
 node skills/review-duty/scripts/review-duty.mjs --pr <url>     # one PR
 ```
 
-Run it every 5 minutes with launchd; the plist and the Slack app scopes are in [`skills/review-duty/SKILL.md`](skills/review-duty/SKILL.md). Thresholds and paths are configurable (see [Configuration](#configuration)), and `AUTO_APPROVE=0` turns approvals off.
+Run it every 5 minutes with launchd (macOS) or a systemd user timer (Linux); both units and the Slack app scopes are in [`skills/review-duty/SKILL.md`](skills/review-duty/SKILL.md). Thresholds and paths are configurable (see [Configuration](#configuration)), and `AUTO_APPROVE=0` turns approvals off.
 
 ## Chat: Slack, Teams
 
@@ -235,7 +248,7 @@ Agents use a chat **connector tool** when they have one. Scripts use `chat.mjs`,
 |---|---|---|---|
 | Slack connector in Claude (claude.ai connector or Slack MCP plugin) | Agent in a Claude session | yes | yes |
 | Slack app in Codex (`apps` connectors) | Agent in a Codex session | yes | yes, if the app exposes search |
-| `CHAT_PROVIDER=slack`: Slack Web API with `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID` | Scripts, launchd, any agent | yes | yes (`conversations.history` + `chat.postMessage`) |
+| `CHAT_PROVIDER=slack`: Slack Web API with `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID` | Scripts, launchd, systemd, any agent | yes | yes (`conversations.history` + `chat.postMessage`) |
 | `CHAT_PROVIDER=slack-webhook`: `SLACK_WEBHOOK_URL` | Scripts | yes | no |
 | `CHAT_PROVIDER=teams`: `TEAMS_WEBHOOK_URL` (Teams **Workflows** webhook, Adaptive Card) | Scripts | yes | no: threads need the Microsoft Graph API |
 | `CHAT_PROVIDER=stdout` | An agent that will post the text with its own connector | prints | the agent does it |
@@ -250,14 +263,14 @@ node skills/ticket/scripts/chat.mjs reply <pr-url> "Status update"    # threads 
 
 ### Get a Slack bot token
 
-Only needed for headless runs (review duty, launchd, scripts) and thread replies outside an agent session. Agent sessions can use their Slack connector instead.
+Only needed for headless runs (review duty, launchd, systemd, scripts) and thread replies outside an agent session. Agent sessions can use their Slack connector instead.
 
 1. Open <https://api.slack.com/apps>, **Create New App**, **From scratch**, pick the workspace.
 2. **OAuth & Permissions**, **Bot Token Scopes**: add `chat:write` and `channels:history` (`groups:history` for a private channel).
 3. **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-...`).
 4. In the review channel run `/invite @your-app`.
 5. Get the channel ID: channel name, **View channel details**, bottom of the **About** tab. It is also the last URL segment, e.g. `C0CBSSUEUHJ` in `.../archives/C0CBSSUEUHJ`.
-6. Keep the token in the environment of whatever runs the scripts (shell profile, or the launchd plist), never in the repo or a file. Put the non-secret settings in `~/.koutei/.env` (`$KOUTEI_HOME/.env`; start from [`.env.example`](.env.example)). `chat.mjs` and review duty load it; real environment variables win:
+6. Keep the token in the environment of whatever runs the scripts (shell profile, the launchd plist, or a mode-600 systemd `EnvironmentFile`), never in the repo or a file. Put the non-secret settings in `~/.koutei/.env` (`$KOUTEI_HOME/.env`; start from [`.env.example`](.env.example)). `chat.mjs` and review duty load it; real environment variables win:
 
 ```sh
 # ~/.koutei/.env
@@ -288,6 +301,15 @@ Types: feat, fix, refactor, perf, docs, test, chore, ci, build, spike. Squash me
 ```sh
 node scripts/check-conventions.mjs --title "feat(x): y" --branch feat/x --commits origin/main..HEAD
 ```
+
+To bring these conventions into another repository, run `koutei init` there (link the command once with `npm link` from this repo or `ln -s ~/projects/koutei/bin/koutei.mjs ~/.local/bin/koutei`, or call `node ~/projects/koutei/bin/koutei.mjs init`):
+
+```sh
+cd ~/projects/acme-app
+koutei init --channel '#code-review'
+```
+
+It adds `.github/pull_request_template.md`, `scripts/check-conventions.mjs`, `.github/workflows/conventions.yml` (on `ubuntu-latest`), a sample `.koutei/settings.json`, an `AGENTS.md` with the review channel and conventions, and a `CLAUDE.md` that imports it with `@AGENTS.md`. Existing files are kept: an existing `AGENTS.md` gets the Conventions section appended once, and an existing `CLAUDE.md` gets the import line if it does not mention `AGENTS.md`. Rerunning is safe.
 
 The review request goes to the channel named by `Review channel:` in `AGENTS.md` (here `C0CBSSUEUHJ`), through the agent's Slack connector first, then `chat.mjs`.
 
@@ -404,7 +426,7 @@ The installer globally ignores `.koutei/`; use `git add -f .koutei/settings.json
 
 Missing settings keep the defaults. Invalid JSON or invalid values stop the waiter before any merge. `COMPLETION` overrides the completion setting; the old `Completion:` line in `AGENTS.md` remains a fallback when the JSON completion setting is absent. A user's explicit one-off waiver still uses `wait-pr.sh --no-approval` and does not change repository policy.
 
-All optional, set as environment variables (for example in `~/.zshrc`):
+All optional, set as environment variables (for example in `~/.zshrc` or `~/.bashrc`):
 
 | Variable | Default | Used by | Purpose |
 |---|---|---|---|
@@ -439,10 +461,11 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 | `wait-staging.sh <sha> [--timeout MIN]` | 0 deployed, 1 failed, 2 timeout or no matching check | The deploy check's details URL (your Jenkins build) |
 | `event.sh <ticket> <stage> <status> [detail] [key=value ...]` | 0 (never fails the caller) | Appends one dashboard event |
 | `report.mjs <ticket> [--markdown] < findings.json` | 0 written, 1 invalid input or write failed | Absolute report path and dashboard-relative link as JSON; six text fields described in the ticket skill |
-| `notify.sh "<msg>"` | 0 | Posts through `chat.mjs`, else a macOS notification, and echoes the message |
+| `notify.sh "<msg>"` | 0 | Posts through `chat.mjs`, else a desktop notification (`osascript` on macOS, `notify-send` on Linux), and echoes the message |
 | `chat.mjs notify|reply|provider` | 0 posted, 3 no provider, 1 error | Posts to Slack or Teams; `reply` threads under the Slack message that links the PR |
 | `review-duty.mjs [--pr <url>] [--dry-run]` | 0 ok, 1 a PR failed this pass | One review-duty pass; logs to stderr, state in `~/.koutei/review-duty/` |
 | `prerelease.sh [--yes] [--bump patch\|minor\|major]` | 0 ok, 1 refused | Plan and notes; creates the release only with `--yes` |
+| `koutei init [dir] [--channel <#name\|ID>]` | 0 ok, 1 error, 2 usage | Adds the PR template, conventions check and workflow, agent notes and settings to a repository; prints `wrote`, `updated` or `skip` per file |
 
 `wait-pr.sh` never treats "no checks reported yet" as green, and merges from outside the checkout so `gh` deletes only the remote branch and never switches your local branch.
 
@@ -457,7 +480,7 @@ All optional, set as environment variables (for example in `~/.zshrc`):
 - **Tag builds.** A pre-release tag starts any Jenkins job that builds tags, and any remaining GitHub workflow that triggers on `v*` tags.
 - **Review duty did nothing.** Run with `--dry-run` and read stderr. Common causes: the request was to a team (use `REVIEW_QUERY` with `review-requested:@me`), the PR is a draft, or the same head was already handled (see `~/.koutei/review-duty/state.json`).
 - **Slack `not_in_channel` or `missing_scope`.** Invite the bot to the channel, and add `channels:history` (`groups:history` for private channels) and `chat:write`.
-- **Background monitoring.** `node skills/ticket/scripts/waiters.mjs start <id> pr <pr-url> --merge` persists and detaches monitoring. `status` shows jobs; `resume` restarts pending jobs after reboot. See [launchd setup and recovery](skills/ticket/background.md). Staging accepts successful deploy checks on descendants, including batched deploys. Jenkins failures are re-requested once per head when permissions and Jenkins support it; other failures still need attention.
+- **Background monitoring.** `node skills/ticket/scripts/waiters.mjs start <id> pr <pr-url> --merge` persists and detaches monitoring. `status` shows jobs; `resume` restarts pending jobs after reboot. See [launchd/systemd setup and recovery](skills/ticket/background.md). Staging accepts successful deploy checks on descendants, including batched deploys. Jenkins failures are re-requested once per head when permissions and Jenkins support it; other failures still need attention.
 
 ### Ticket token usage and reasoning
 

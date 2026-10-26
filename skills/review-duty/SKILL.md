@@ -70,4 +70,43 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.koutei.review-duty.p
 launchctl kickstart -k gui/$(id -u)/dev.koutei.review-duty   # run now
 ```
 
-The Slack app needs the bot scopes `channels:history` (or `groups:history` for a private channel) and `chat:write`, and must be invited to the channel. `gh` must be logged in for the launchd user (`gh auth status`).
+## Schedule it (Linux)
+
+A systemd user timer runs one pass every 5 minutes. Keep secrets in an `EnvironmentFile` with mode 600 (`chmod 600 ~/.config/koutei/review-duty.env`), one `KEY=value` per line (`CHAT_PROVIDER`, `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID`, `SLACK_USER_ID`). Never commit it.
+
+```ini
+# ~/.config/systemd/user/koutei-review-duty.service
+[Unit]
+Description=koutei review duty pass
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=%h/.config/koutei/review-duty.env
+ExecStart=/usr/bin/env node %h/.agents/skills/review-duty/scripts/review-duty.mjs
+```
+
+```ini
+# ~/.config/systemd/user/koutei-review-duty.timer
+[Unit]
+Description=Run koutei review duty every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
+```
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now koutei-review-duty.timer
+systemctl --user start koutei-review-duty.service   # run now
+journalctl --user -u koutei-review-duty -f          # logs
+loginctl enable-linger "$USER"                      # keep running while logged out
+```
+
+Add the directories holding `gh`, `git`, `ocr`, `coderabbit` and `codex` to `PATH` (for example `~/.nvm/versions/node/<version>/bin`); systemd does not load shell startup files. Use `crontab -e` with `*/5 * * * *` instead if systemd is unavailable.
+
+The Slack app needs the bot scopes `channels:history` (or `groups:history` for a private channel) and `chat:write`, and must be invited to the channel. `gh` must be logged in for the user that runs the schedule (`gh auth status`).
