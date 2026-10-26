@@ -8,6 +8,10 @@ Install `gh`, `node`, `git`, `jq`, the Codex CLI, Claude Code, OpenCodeReview (`
 
 Yes, through Git Bash. `install.sh` links skills as directory junctions, and background waiters use Git Bash; set `KOUTEI_BASH` to override its path. On macOS the scripts run on the stock bash 3.2. See [Setup on Windows](setup.md#windows).
 
+## Does it work on Linux?
+
+Yes. The scripts use portable bash and Node, and CI runs the full suite on Linux. Install the tools with your package manager; notifications use `notify-send`, and systemd user timers replace launchd. See [Setup on Linux](setup.md#linux).
+
 ## Do I need both Claude Code and Codex?
 
 Either one can implement the ticket. Cross-review always runs Codex read-only (`codex exec -s read-only`) as the independent reviewer, so the Codex CLI must be installed and logged in. See [How it works](how-it-works.md).

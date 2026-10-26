@@ -43,8 +43,11 @@ try {
   }
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 
-console.log(`Manual CLI installation (macOS):
-  brew install git gh node jq
+const packages = process.platform === "linux"
+  ? "Linux: install git, jq, Node.js 18+ and gh (https://cli.github.com) with your package manager, e.g. sudo apt install git jq nodejs gh"
+  : "macOS: brew install git gh node jq";
+console.log(`Manual CLI installation:
+  ${packages}
   npm install -g @openai/codex @anthropic-ai/claude-code @alibaba-group/open-code-review @playwright/cli
   curl -fsSL https://cli.coderabbit.ai/install.sh | sh
 Manual logins:

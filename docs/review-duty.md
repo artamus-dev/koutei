@@ -41,4 +41,4 @@ node skills/review-duty/scripts/review-duty.mjs --dry-run      # print what it w
 node skills/review-duty/scripts/review-duty.mjs --pr <url>     # one PR
 ```
 
-Run it every 5 minutes with launchd; the plist and the Slack app scopes are in [`skills/review-duty/SKILL.md`](../skills/review-duty/SKILL.md). Thresholds and paths are configurable (see [Configuration](configuration.md)), and `AUTO_APPROVE=0` turns approvals off.
+Run it every 5 minutes with launchd (macOS) or a systemd user timer (Linux); both units and the Slack app scopes are in [`skills/review-duty/SKILL.md`](../skills/review-duty/SKILL.md). Thresholds and paths are configurable (see [Configuration](configuration.md)), and `AUTO_APPROVE=0` turns approvals off.

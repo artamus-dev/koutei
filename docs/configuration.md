@@ -15,7 +15,7 @@ The installer globally ignores `.koutei/`; use `git add -f .koutei/settings.json
 
 Missing settings keep the defaults. Invalid JSON or invalid values stop the waiter before any merge. `COMPLETION` overrides the completion setting; the old `Completion:` line in `AGENTS.md` remains a fallback when the JSON completion setting is absent. A user's explicit one-off waiver still uses `wait-pr.sh --no-approval` and does not change repository policy.
 
-All optional, set as environment variables (for example in `~/.zshrc`):
+All optional, set as environment variables (for example in `~/.zshrc` or `~/.bashrc`):
 
 | Variable | Default | Used by | Purpose |
 |---|---|---|---|

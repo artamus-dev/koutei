@@ -2,7 +2,7 @@
 
 Paste a ticket into Claude Code (or Codex) and get from implementation to a merged PR and a "ready to test in staging" ping, with Codex as an independent reviewer. A second command cuts a GitHub pre-release with a changelog.
 
-The ticket workflow works with CI providers such as Jenkins through the GitHub Checks they publish. This repository uses GitHub Actions for its own tests and manual pre-releases. Everything else is `git`, `gh`, and small bash and Node scripts that run on macOS's stock bash 3.2 and on Windows through Git Bash.
+The ticket workflow works with CI providers such as Jenkins through the GitHub Checks they publish. This repository uses GitHub Actions for its own tests and manual pre-releases. Everything else is `git`, `gh`, and small bash and Node scripts that run on Linux, on macOS's stock bash 3.2, and on Windows through Git Bash.
 
 It also works the other side of review: **review duty** watches for PRs you are asked to review, reviews them for you, and reports back in Slack. It approves only trivial, clean PRs.
 
@@ -10,7 +10,7 @@ It also works the other side of review: **review duty** watches for PRs you are 
 
 ## Quick start
 
-1. Install the tools and log in to each one.
+1. Install the tools and log in to each one. On Linux, replace `brew` with your package manager ([Setup on Linux](docs/setup.md#linux)).
 
    ```sh
    brew install gh node git jq
@@ -50,12 +50,12 @@ It also works the other side of review: **review duty** watches for PRs you are 
    /ticket 412
    ```
 
-Full setup, including chat, Jenkins checks and Windows: [Setup](docs/setup.md).
+Full setup, including chat, Jenkins checks, Linux and Windows: [Setup](docs/setup.md). To add Koutei's PR template, conventions check and agent notes to another repository, run `koutei init` there ([details](docs/setup.md#add-koutei-to-a-repository)).
 
 ## Documentation
 
 - [How it works](docs/how-it-works.md): the stages, gates and review flow from ticket to staging.
-- [Setup](docs/setup.md): tools, logins, installer, chat, Jenkins checks and Windows.
+- [Setup](docs/setup.md): tools, logins, installer, chat, Jenkins checks, Linux, Windows and `koutei init`.
 - [Usage](docs/usage.md): running tickets, pre-releases and the scripts by hand.
 - [Examples](docs/examples.md): features, bugfixes, spikes and investigations.
 - [Dashboard](docs/dashboard.md): the rail, list, releases, receipts, archives and alerts.
