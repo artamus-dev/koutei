@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>koutei docs</title>
+  <meta name="description" content="Paste a ticket, get a merged PR: koutei's agent workflow, dashboard and review duty.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@5.0.0/dist/themes/core.min.css" integrity="sha384-u1ltA0BWEetQbGokjUjglT9sN702RQwy8JESh3Ha4GNlyzMU57usk6duY0/BOTMj" crossorigin="anonymous">
+  <style>
+    :root {
+      --theme-color: #305885;
+      --color-bg: #f8f4ec;
+      --color-text: #12223a;
+      --heading-color: #12223a;
+      --link-color: #305885;
+      --code-bg: #eee7d7;
+      --font-family: "Zen Kaku Gothic New", "Segoe UI Variable Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-family-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+    }
+    .sidebar { background: #eee7d7; }
+    .markdown-section img { border: 1px solid #e2d9c5; border-radius: 6px; }
+    .markdown-section .mermaid { text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    var MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.2.0/dist/mermaid.min.js';
+    var MERMAID_SRI = 'sha384-8xUhuLNMjW/cI2Dacg3DR4WliYznvIg0LVG1stctThKD/YVrJFI9TNCFxft5NYgp';
+    var mermaidPromise = null;
+
+    function loadMermaid() {
+      if (!mermaidPromise) {
+        mermaidPromise = new Promise(function (resolve, reject) {
+          if (window.mermaid) return resolve();
+          var script = document.createElement('script');
+          script.src = MERMAID_URL;
+          script.integrity = MERMAID_SRI;
+          script.crossOrigin = 'anonymous';
+          script.onload = resolve;
+          script.onerror = function () { reject(new Error('failed to load mermaid')); };
+          document.head.appendChild(script);
+        }).then(function () {
+          window.mermaid.initialize({ startOnLoad: false, theme: 'neutral' });
+        });
+      }
+      return mermaidPromise;
+    }
+
+    window.$docsify = {
+      name: 'koutei',
+      repo: 'https://github.com/kryoware/koutei',
+      loadSidebar: true,
+      subMaxLevel: 2,
+      auto2top: true,
+      search: { placeholder: 'Search docs', noData: 'No results', depth: 3 },
+      plugins: [
+        function (hook, vm) {
+          hook.beforeEach(function (md) {
+            return md.replace(/\]\(\.\.\//g, '](https://github.com/kryoware/koutei/blob/main/');
+          });
+
+          hook.doneEach(function () {
+            var pres = document.querySelectorAll('.markdown-section pre[data-lang="mermaid"]');
+            if (!pres.length) return;
+
+            var nodes = [];
+            pres.forEach(function (pre) {
+              var div = document.createElement('div');
+              div.className = 'mermaid';
+              div.textContent = pre.textContent;
+              pre.replaceWith(div);
+              nodes.push(div);
+            });
+
+            loadMermaid()
+              .then(function () { return window.mermaid.run({ nodes: nodes }); })
+              .catch(function (err) { console.error(err); });
+          });
+        }
+      ]
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@5.0.0/dist/docsify.min.js" integrity="sha384-w6yZXzkazsxmservgGooUY9zjEHzIFHubRNZMLJ3enj/JD+Z8BvAGBqdrjfnLNhu" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@5.0.0/dist/plugins/search.min.js" integrity="sha384-wZGyhbW44GtFpUJG1z6siOX84RFRDAht5UTeOlV/LlRP6T2GXj3LrLwcUHTyzfby" crossorigin="anonymous"></script>
+</body>
+</html>
