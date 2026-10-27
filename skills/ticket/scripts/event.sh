@@ -55,7 +55,7 @@ if (!acquired) throw new Error("event log is busy");
 try {
   if (e.data && typeof e.data === "object" && !Array.isArray(e.data)) {
     let previous = [];
-    try {
+    if (Object.hasOwn(e.data, "acceptance")) try {
       const lines = fs.readFileSync(file, "utf8").trim().split(/\r?\n/).filter(Boolean);
       for (let i = lines.length - 1; i >= 0; i--) {
         try {

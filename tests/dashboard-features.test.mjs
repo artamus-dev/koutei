@@ -77,3 +77,18 @@ test('heartbeat records process exit and tolerates malformed log lines', async t
   const last = JSON.parse(fs.readFileSync(file, 'utf8').trim().split('\n').at(-1));
   assert.equal(last.stage, 'heartbeat'); assert.equal(last.status, 'ok');
 });
+
+test('heartbeat consumes appended JSONL incrementally and rebuilds after truncation', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koutei-heartbeat-tail-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'FAKE-1.jsonl');
+  fs.writeFileSync(file, JSON.stringify(event(0, 'implement', 'start', { sessionId: 'a', detail: 'initial' })) + '\n');
+  assert.equal(pulse(file, 'FAKE-1', 'a', process.pid), true);
+  const next = Buffer.from(JSON.stringify(event(1, 'review', 'start', { sessionId: 'b', detail: 'café' })) + '\n');
+  fs.appendFileSync(file, next.subarray(0, next.length - 2));
+  assert.equal(pulse(file, 'FAKE-1', 'a', process.pid), true);
+  fs.appendFileSync(file, next.subarray(next.length - 2));
+  assert.equal(pulse(file, 'FAKE-1', 'a', process.pid), false);
+  fs.writeFileSync(file, JSON.stringify(event(2, 'implement', 'start', { sessionId: 'a' })) + '\n');
+  assert.equal(pulse(file, 'FAKE-1', 'a', process.pid), true);
+});

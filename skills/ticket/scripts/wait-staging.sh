@@ -19,6 +19,13 @@ timeout=60
 [ "${2:-}" = --timeout ] && timeout=${3:?minutes}
 re=${STAGING_CHECK:-staging|deploy}
 interval=${POLL_SECONDS:-60}
+# Per-run cache lets staging.mjs reuse the head comparison across polls.
+cache_file=$(mktemp)
+trap 'rm -f "$cache_file"' EXIT
+trap 'exit 143' INT TERM
+STAGING_CACHE=$cache_file
+command -v cygpath >/dev/null && STAGING_CACHE=$(cygpath -w "$cache_file")
+export STAGING_CACHE
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 deadline=$(( $(date +%s) + timeout * 60 ))
 ev wait "Waiting for a check matching /$re/i on ${sha:0:7}"

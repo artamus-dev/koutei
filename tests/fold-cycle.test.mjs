@@ -74,3 +74,12 @@ test('summarize preserves stage-only ticket inputs', () => {
 
   assert.deepEqual(stageStats(tickets), { key: 'review', count: 4, median: 15, p90: 100 });
 });
+
+test('summarize reads each ticket event once regardless of stage count', () => {
+  const events = [event(0, 'review', 'start'), event(1, 'review', 'ok'), event(2, 'implement', 'start'), event(3, 'implement', 'ok')];
+  const ticket = fold(events)[0];
+  let reads = 0;
+  ticket.events = new Proxy(ticket.events, { get(target, key, receiver) { if (typeof key === 'string' && /^\d+$/.test(key)) reads++; return Reflect.get(target, key, receiver); } });
+  summarize([ticket]);
+  assert.equal(reads, events.length);
+});

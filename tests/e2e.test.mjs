@@ -6,7 +6,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { fold, PATHS, STAGES, stageLabel, repeatedFailures } from "../dashboard/fold.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,8 +86,10 @@ T('detached waiter survives its launching process and persists completion', asyn
   const file = r.stdout.trim();
   let job;
   for (let n = 0; n < 150; n++) {
-    job = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (job.state !== 'pending' && !fs.existsSync(`${file}.lock`)) break;
+    const status = spawnSync(process.execPath, [path.join(SCRIPTS, 'waiters.mjs'), 'status', 'DETACHED-1'], { cwd: ctx.dir, env: ctx.env, encoding: 'utf8', timeout: 10000 });
+    assert.equal(status.status, 0, status.stderr);
+    job = status.stdout.trim().split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line)).at(-1);
+    if (job && job.state !== 'pending' && !fs.existsSync(`${file}.lock`)) break;
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   assert.equal(job.state, 'complete', fs.readFileSync(file.replace(/\.json$/, '.log'), 'utf8'));
@@ -176,7 +178,7 @@ T("cross-review can skip CodeRabbit while retaining OCR and Codex gates", (t) =>
   const skipped = sh(ctx, script, ["main"], { env });
   assert.equal(skipped.code, 0, skipped.stderr);
   assert.match(skipped.stderr, /CodeRabbit skipped/);
-  assert.deepEqual(fs.readFileSync(path.join(ctx.dir, "calls"), "utf8").trim().split(/\r?\n/), ["ocr", "ocr", "codex"]);
+  assert.deepEqual(fs.readFileSync(path.join(ctx.dir, "calls"), "utf8").trim().split(/\r?\n/), ["ocr", "codex"]);
   assert.equal(fs.readFileSync(path.join(ctx.dir, "meta/crossreview/coderabbit-findings.jsonl"), "utf8"), "");
   assert.equal(sh(ctx, script, ["main"], { env: { ...env, FAIL_CODEX: "1" } }).code, 2, "Codex failure still blocks");
   assert.equal(sh(ctx, script, ["main"], { env: { ...env, SKIP_CODERABBIT: "0" } }).code, 2, "CodeRabbit failure blocks when enabled");
@@ -1131,10 +1133,100 @@ RT("review duty posts an AI-labelled comment review and replies in the PR Slack 
   assert.ok(msg.body.text.indexOf("*P2*") < msg.body.text.indexOf("*P3*"));
   assert.ok(msg.body.text.includes("&lt;!channel&gt;") && !msg.body.text.includes("<!channel>"), "Slack text is escaped");
   assert.equal(dutyState(ctx).prs["acme/app#7"].status, "posted");
+  assert.equal(dutyState(ctx).prs["acme/app#7"].review, null, "terminal findings are released");
+  assert.deepEqual(dutyState(ctx).prs["acme/app#7"].files, [], "terminal patches are released");
+  const stateFile = path.join(ctx.home, "review-duty", "state.json");
+  const savedAt = fs.statSync(stateFile).mtimeMs;
 
   const again = await duty(ctx, env);
   assert.equal(again.code, 0, again.stderr);
   assert.equal(readState(ctx).postedReviews.length, 1, "same head is never reviewed twice");
+  assert.equal(fs.statSync(stateFile).mtimeMs, savedAt, "an unchanged pass does not rewrite review state");
+});
+
+RT("review duty clones without checkout and reads the model from a large codex log", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 9 }]);
+  const ghLog = path.join(ctx.dir, "gh-args.log");
+  const ghWrap = path.join(ctx.dir, "gh-wrap.mjs");
+  fs.writeFileSync(ghWrap, [
+    `import fs from "node:fs";`,
+    `import { spawnSync } from "node:child_process";`,
+    `const a = process.argv.slice(2);`,
+    `if (a[0] === "repo" && a[1] === "clone") fs.appendFileSync(${JSON.stringify(ghLog)}, JSON.stringify(a) + "\\n");`,
+    `process.exit(spawnSync(process.execPath, [${JSON.stringify(path.join(FAKES, "gh.mjs"))}, ...a], { stdio: "inherit" }).status);`,
+  ].join("\n"));
+  const bigReviewer = path.join(ctx.dir, "big-reviewer.mjs");
+  fs.writeFileSync(bigReviewer, [
+    `import fs from "node:fs";`,
+    `import path from "node:path";`,
+    `import { spawnSync } from "node:child_process";`,
+    `const r = spawnSync(process.execPath, [${JSON.stringify(path.join(FAKES, "reviewer.mjs"))}, ...process.argv.slice(2)], { stdio: "inherit" });`,
+    `const pad = "noise line that is not the header\\n".repeat(3000);`,
+    `fs.writeFileSync(path.join(process.argv[3], "codex.log"), pad + "model: big-model-9\\nsandbox: read-only\\n" + "model: late-model\\n".repeat(500000));`,
+    `process.exit(r.status);`,
+  ].join("\n"));
+  const r = await duty(ctx, {
+    TTS_GH: JSON.stringify([process.execPath, ghWrap]),
+    REVIEW_CMD: JSON.stringify([process.execPath, bigReviewer]),
+    REVIEW_MODEL: "env-model",
+  });
+  assert.equal(r.code, 0, r.stderr);
+  const clones = fs.readFileSync(ghLog, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(clones.length, 1);
+  assert.deepEqual(clones[0].slice(-3), ["--", "-q", "--no-checkout"]);
+  const [posted] = readState(ctx).postedReviews;
+  assert.match(posted.body, /LLM \(`big-model-9`/, "first model header wins in a multi-MB log");
+});
+
+RT("review duty falls back to REVIEW_MODEL when the codex log has no model header", async (t) => {
+  const ctx = mkCtx(t);
+  prRepo(ctx, [{ n: 9 }]);
+  const noModel = path.join(ctx.dir, "no-model-reviewer.mjs");
+  fs.writeFileSync(noModel, [
+    `import fs from "node:fs";`,
+    `import path from "node:path";`,
+    `import { spawnSync } from "node:child_process";`,
+    `const r = spawnSync(process.execPath, [${JSON.stringify(path.join(FAKES, "reviewer.mjs"))}, ...process.argv.slice(2)], { stdio: "inherit" });`,
+    `fs.writeFileSync(path.join(process.argv[3], "codex.log"), "no header here\\n".repeat(5000));`,
+    `process.exit(r.status);`,
+  ].join("\n"));
+  const r = await duty(ctx, { REVIEW_CMD: JSON.stringify([process.execPath, noModel]), REVIEW_MODEL: "env-model" });
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(readState(ctx).postedReviews[0].body, /LLM \(`env-model`/);
+});
+
+RT("review duty stops before any write when stopped while the model log is read", async (t) => {
+  const ctx = mkCtx(t);
+  const st = prRepo(ctx, [{ n: 7 }]);
+  const dir = path.join(ctx.home, "review-duty");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "state.json"), JSON.stringify({ prs: { "acme/app#7": { url: st.prs[7].url, status: "approved", sha: "0".repeat(40), reviewId: 55 } } }));
+  const stopAtLog = path.join(ctx.dir, "stop-at-log.mjs");
+  fs.writeFileSync(stopAtLog, [
+    `import fs from "node:fs";`,
+    `const open = fs.createReadStream;`,
+    `fs.createReadStream = (file, ...rest) => { if (String(file).endsWith("codex.log")) process.emit("SIGTERM"); return open(file, ...rest); };`,
+  ].join("\n"));
+  const chat = await fakeChat(t);
+  const env = { ...chat.slackEnv, CHAT_PROVIDER: "slack", SLACK_USER_ID: SLACK_ME, FAKE_REVIEW: JSON.stringify({ verdict: "fix", notes: "", findings: [finding("P2", 2)] }) };
+
+  const stopped = await duty(ctx, { ...env, NODE_OPTIONS: `--import=${pathToFileURL(stopAtLog).href}` });
+  assert.equal(stopped.code, 1, stopped.stderr);
+  assert.match(stopped.stderr, /Review duty stopped: SIGTERM/);
+  const s = readState(ctx);
+  assert.equal(s.postedReviews, undefined, "no GitHub review");
+  assert.equal(s.dismissed, undefined, "earlier approval not dismissed");
+  assert.equal(chat.seen.some((x) => x.path === "/api/chat.postMessage"), false, "no chat report");
+  assert.equal(fs.existsSync(path.join(dir, "lock")), false, "lock released");
+  const pending = dutyState(ctx).prs["acme/app#7"];
+  assert.deepEqual([pending.status, pending.sha, pending.review, pending.supersededApproval, pending.attempts], ["queued", st.prs[7].headRefOid, null, 55, 0], "stop is not a failed attempt");
+
+  const again = await duty(ctx, env);
+  assert.equal(again.code, 0, again.stderr);
+  assert.equal(readState(ctx).postedReviews.length, 1, "next pass reviews normally");
+  assert.deepEqual(readState(ctx).dismissed.map((x) => x.review), [55]);
+  assert.ok(chat.seen.some((x) => x.path === "/api/chat.postMessage"));
 });
 
 RT("review duty auto-approves a trivial clean PR with green CI, bound to the reviewed commit", async (t) => {

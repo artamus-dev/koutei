@@ -64,9 +64,9 @@ test("invalid evidence URLs cannot prove a pass; restricted report links can", (
   }
 });
 
-test("event.sh preserves prior acceptance across malformed history lines", t => {
-  const bash = "C:/Program Files/Git/bin/bash.exe";
-  if (!fs.existsSync(bash)) return t.skip("Git Bash unavailable at the configured path");
+test("event.sh preserves prior acceptance and validates metadata without acceptance", t => {
+  const bash = process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "bash";
+  if (spawnSync(bash, ["--version"]).status !== 0) return t.skip("Bash unavailable");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "koutei-delivery-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const event = path.resolve("skills/ticket/scripts/event.sh");
@@ -81,6 +81,15 @@ test("event.sh preserves prior acceptance across malformed history lines", t => 
   const latest = JSON.parse(fs.readFileSync(log, "utf8").trim().split(/\r?\n/).at(-1));
   assert.equal(latest.data.acceptance[0].status, "pending");
   assert.deepEqual(latest.data.acceptance[0].evidence, []);
+  const metadata = { note: "preserved", tokenBudget: { limit: 0 }, release: " " };
+  const invalid = spawnSync(bash, [event, "KO-1", "review", "start", `data=${JSON.stringify(metadata)}`], {
+    env: { ...process.env, KOUTEI_HOME: home }, encoding: "utf8",
+  });
+  assert.equal(invalid.status, 0, invalid.stderr);
+  const validated = JSON.parse(fs.readFileSync(log, "utf8").trim().split(/\r?\n/).at(-1));
+  assert.deepEqual(validated.data, { note: "preserved" });
+  assert.match(invalid.stderr, /tokenBudget metadata ignored/);
+  assert.match(invalid.stderr, /release metadata ignored/);
 });
 
 test("validates optional budgets and releases without discarding unrelated event data", () => {

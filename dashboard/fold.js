@@ -104,13 +104,8 @@ export function fold(events) {
       if (typeof e[k] === "string" && e[k].trim()) t[k] = e[k];
     }
     if (e.sessionId && e.usage && ["input", "output", "cached", "cacheWrite", "total"].every(k => Number.isSafeInteger(e.usage[k]) && e.usage[k] >= 0) && Number.isSafeInteger(e.usage.input + e.usage.output) && e.usage.total === e.usage.input + e.usage.output && e.usage.cached + e.usage.cacheWrite <= e.usage.input) {
-      t.usageBySession ||= {};
-      Object.defineProperty(t.usageBySession, e.sessionId, { value: e.usage, configurable: true, enumerable: true });
-      const usageTotal = Object.values(t.usageBySession).reduce((sum, usage) => {
-        for (const key of Object.keys(sum)) sum[key] += usage[key];
-        return sum;
-      }, { input: 0, output: 0, cached: 0, cacheWrite: 0, total: 0 });
-      t.usage = Object.values(usageTotal).every(Number.isSafeInteger) ? usageTotal : undefined;
+      t.usageBySession ||= new Map();
+      t.usageBySession.set(e.sessionId, e.usage);
     }
     t.events.push(e);
     t.updated = e.ts;
@@ -142,6 +137,12 @@ export function fold(events) {
 
   return [...byTicket.values()].map((t) => {
     if (!TYPES.includes(t.type)) t.type = "feature";
+    if (t.usageBySession) {
+      const total = { input: 0, output: 0, cached: 0, cacheWrite: 0, total: 0 };
+      for (const usage of t.usageBySession.values()) for (const key of Object.keys(total)) total[key] += usage[key];
+      t.usage = Object.values(total).every(Number.isSafeInteger) ? total : undefined;
+      delete t.usageBySession;
+    }
     const cur = t.stages[t.stage];
     const requests = [...t.requests.values()];
     const needsDetail = [
@@ -189,41 +190,43 @@ export function fmtDur(ms) {
   return `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 
-export function summarize(tickets) {
+export function summarize(tickets, includeSamples = false) {
   const reported = tickets.filter(t => t.usage);
+  const samplesByStage = new Map();
+  const add = (key, ms) => { if (!samplesByStage.has(key)) samplesByStage.set(key, []); samplesByStage.get(key).push(ms); };
+  for (const t of tickets) {
+    if (!t.events?.length) {
+      for (const key of STAGES) {
+        const s = t.stages[key];
+        if (s?.end && s.status !== 'skip') add(key, elapsed(s));
+      }
+      continue;
+    }
+    let visit;
+    let terminal;
+    for (const e of t.events) {
+      if (!STAGES.includes(e.stage)) continue;
+      if (visit && visit.key !== e.stage) {
+        visit = null;
+        terminal = null;
+      }
+      if (!visit && terminal?.key === e.stage && terminal.status === e.status) continue;
+      if (!visit) visit = { key: e.stage, start: e.ts };
+      visit.end = e.ts;
+      if (e.status === 'ok' || e.status === 'skip') {
+        if (e.status === 'ok') add(e.stage, Date.parse(visit.end) - Date.parse(visit.start));
+        terminal = { key: e.stage, status: e.status };
+        visit = null;
+      } else terminal = null;
+    }
+  }
   return {
     tickets: tickets.length, reported: reported.length,
     tokens: reported.reduce((sum, t) => sum + t.usage.total, 0),
     stages: STAGES.filter(key => key !== 'done').map(key => {
-      const values = tickets.flatMap(t => {
-        if (t.events?.length) {
-          const visits = [];
-          let visit;
-          let terminal;
-          for (const e of t.events) {
-            if (!STAGES.includes(e.stage)) continue;
-            if (visit && visit.key !== e.stage) {
-              if (visit.key === key && visit.status === 'ok') visits.push(Date.parse(visit.end) - Date.parse(visit.start));
-              visit = null;
-              terminal = null;
-            }
-            if (!visit && terminal?.key === e.stage && terminal.status === e.status) continue;
-            if (!visit) visit = { key: e.stage, start: e.ts };
-            visit.status = e.status;
-            visit.end = e.ts;
-            if (e.status === 'ok' || e.status === 'skip') {
-              if (visit.key === key && e.status === 'ok') visits.push(Date.parse(visit.end) - Date.parse(visit.start));
-              terminal = { key: e.stage, status: e.status };
-              visit = null;
-            } else terminal = null;
-          }
-          return visits;
-        }
-        const s = t.stages[key];
-        return s?.end && s.status !== 'skip' ? [elapsed(s)] : [];
-      }).filter(ms => Number.isFinite(ms) && ms >= 0).sort((a, b) => a - b);
+      const values = (samplesByStage.get(key) || []).filter(ms => Number.isFinite(ms) && ms >= 0).sort((a, b) => a - b);
       const middle = Math.floor(values.length / 2);
-      return { key, count: values.length, median: values.length ? (values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2) : null, p90: values.length ? values[Math.ceil(values.length * .9) - 1] : null };
+      return { key, count: values.length, median: values.length ? (values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2) : null, p90: values.length ? values[Math.ceil(values.length * .9) - 1] : null, ...(includeSamples ? { samples: values } : {}) };
     }),
   };
 }
@@ -287,8 +290,8 @@ export function rankNeeds(tickets) {
   }
   return tickets.filter(t => t.needsYou).map(t => {
     const root = issueIdentity(t), seen = new Set(), queue = [...(downstream.get(root) || [])];
-    while (queue.length) {
-      const id = queue.shift();
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const id = queue[cursor];
       if (id === root || seen.has(id)) continue;
       seen.add(id);
       queue.push(...(downstream.get(id) || []));

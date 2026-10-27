@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { stopTree } from "../skills/ticket/scripts/process.mjs";
 
 const timeout = 10000;
 const env = process.env;
@@ -25,18 +26,26 @@ const initialized = message => message?.id === 1 && message.result?.serverInfo &
 async function reachable(transport) {
   if (transport.type === "stdio") {
     return new Promise(resolve => {
-      let output = "";
+      let output = "", finishing = false;
       const child = spawn(transport.command, transport.args || [], {
         env: { ...env, ...transport.env }, cwd: transport.cwd || process.cwd(),
         stdio: ["pipe", "pipe", "ignore"], windowsHide: true,
         shell: process.platform === "win32",
+        detached: process.platform !== "win32",
       });
       const timer = setTimeout(() => finish(false), timeout);
-      function finish(ok) { clearTimeout(timer); child.stdin.end(); child.kill(); resolve(ok); }
+      async function finish(ok) {
+        if (finishing) return;
+        finishing = true;
+        clearTimeout(timer);
+        try { await stopTree(child); resolve(ok); }
+        catch { resolve(false); }
+      }
       child.on("error", () => finish(false));
       child.on("exit", () => finish(false));
       child.stdin.on("error", () => finish(false));
       child.stdout.on("data", data => {
+        if (finishing) return;
         output += data;
         if (output.length > 1024 * 1024) return finish(false);
         const lines = output.split("\n");

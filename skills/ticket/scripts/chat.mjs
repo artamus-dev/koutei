@@ -18,6 +18,7 @@ const envFile = path.join(process.env.KOUTEI_HOME || path.join(os.homedir(), ".k
 if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 const SLACK_API = (env) => (env.SLACK_API_URL || "https://slack.com/api").replace(/\/$/, "");
+const CHAT_TIMEOUT_MS = 30_000;
 
 export function provider(env = process.env) {
   if (env.CHAT_PROVIDER) return env.CHAT_PROVIDER;
@@ -31,22 +32,31 @@ export function provider(env = process.env) {
 export const slackEscape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const slackLink = (url, label) => `<${String(url).replace(/[<>|]/g, "")}|${slackEscape(label).replace(/\|/g, "/")}>`;
 
+// One deadline covers connect and body; the signal aborts a stalled body read, and unread bodies are cancelled.
+async function timedFetch(url, init, read) {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(CHAT_TIMEOUT_MS) });
+  try { return await read(res); }
+  finally { await res.body?.cancel().catch(() => {}); }
+}
+
 // Read methods take query params (Slack rejects JSON bodies there); write methods take JSON.
 async function slackApi(env, method, { query, body } = {}) {
   const qs = query ? "?" + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined)) : "";
-  const res = await fetch(`${SLACK_API(env)}/${method}${qs}`, {
+  return timedFetch(`${SLACK_API(env)}/${method}${qs}`, {
     method: body ? "POST" : "GET",
     headers: { Authorization: `Bearer ${env.SLACK_BOT_TOKEN}`, ...(body && { "Content-Type": "application/json; charset=utf-8" }) },
     body: body && JSON.stringify(body),
+  }, async (res) => {
+    const json = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!json.ok) throw new Error(`slack ${method}: ${json.error || res.status}`);
+    return json;
   });
-  const json = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
-  if (!json.ok) throw new Error(`slack ${method}: ${json.error || res.status}`);
-  return json;
 }
 
 async function postJson(url, payload) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  if (!res.ok) throw new Error(`webhook HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  await timedFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }, async (res) => {
+    if (!res.ok) throw new Error(`webhook HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  });
 }
 
 // Top-level channel messages since `oldest` (unix seconds), newest first.
