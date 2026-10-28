@@ -55,11 +55,11 @@ The Codex cross-review is not exercised; the suite records it as skipped. `KEEP_
 
 Agent tooling is installed separately with `npm run install:agent-tools`. [Task receipts](agent-task.md) preserve partial edits and explicit handoff paths after delegated failures and cache provider/model quota failures for the root session. [CodeRabbit status](review-status.md) keeps authentication and stream completion distinct, with provisional findings separated from completed results. These tools and their logs stay in the local agent environment or Git metadata.
 
-GitHub Actions uses Node 24 and `npm ci`. The main checks use a self-hosted Linux runner with `bash`, `git`, `jq` and `gh`; Windows process checks and browser checks use hosted runners. npm dependencies are development tools; the dashboard and ticket runtime remain dependency-free.
+GitHub Actions uses Node 24 and `npm ci`. All jobs use self-hosted runners: Linux for the main checks and browser scenarios, Windows for Git Bash process checks. npm dependencies are development tools; the dashboard and ticket runtime remain dependency-free.
 
 - **CI (`check`)** verifies test prerequisites, installs pinned dev tools, runs lint and Node tests. Missing `jq` fails the job instead of silently skipping end-to-end coverage. Local lint includes tracked and non-ignored untracked scripts, skips deleted paths, and checks undefined names and unnecessary escapes as well as JavaScript/shell syntax.
-- **Windows (`windows`)** runs the real Git Bash process, waiter and doctor tests on `windows-latest`.
-- **Browser (`browser`)** installs Chromium with its system dependencies and runs the required browser scenarios on `ubuntu-24.04`; missing prerequisites fail the job. This job uses the trusted-PR guard used by the main checks.
+- **Windows (`windows`)** runs the real Git Bash process, waiter and doctor tests on `[self-hosted, Windows]`.
+- **Browser (`browser`)** installs the pinned Chromium browser and runs the required browser scenarios on `[self-hosted, Linux]`; missing prerequisites fail the job. All test jobs use the same trusted-PR guard.
 - **Conventions (`conventions`)** validates commits, branch names, PR titles and bodies. Require `check`, `windows`, `browser` and `conventions` in the branch rules for `main` to enforce the gates before merging.
 - **Delivery (`prerelease`)** is manual: choose **Actions → ci → Run workflow**, select **main**, and choose `auto`, `patch`, `minor` or `major`. The workflow first runs CI, then reuses `prerelease.sh` to create a GitHub pre-release and generated notes for that tested commit. Dispatching another branch only runs checks. If `main` advances before the release script checks its head, the release fails; dispatch again to test the new head. Ordinary pushes and PRs never publish releases.
 
@@ -68,6 +68,21 @@ Actions are pinned to commit SHAs, test jobs have read-only repository permissio
 For a local release tied to a previously tested commit, pass `--expected-sha <full-commit-SHA>` to `skills/prerelease/scripts/prerelease.sh` (dry run by default, `--yes` to publish). Without that option, the existing remote-default-branch behavior is unchanged. Releases made with `GITHUB_TOKEN` do not trigger further tag/release workflows; add any future delivery steps to this workflow explicitly.
 
 The dashboard runs locally and this repository has no server deployment target. Jenkins staging checks described above belong to projects using the ticket workflow; they are not a deployment pipeline for Koutei itself.
+
+### Self-hosted runner setup
+
+Register runners through **Settings → Actions → Runners → New self-hosted runner**. Keep the default OS labels: `[self-hosted, Linux]` and `[self-hosted, Windows]`. A Windows job cannot run on the Linux machine; it queues until a matching Windows runner is online. Configure each runner as a service and ensure dependencies are visible to its service account (restart the service after PATH changes).
+
+- **Linux:** install `bash`, `git`, `jq` and `gh`. The workflow selects Node 24 and runs `npm ci`. For browser checks, install Chromium's system libraries once from a checkout after `npm ci`:
+
+  ```sh
+  npm run playwright -- install-deps chromium
+  ```
+
+  This provisioning command needs root/sudo access. CI downloads the pinned browser as the runner service user, without installing system packages on each run. The runner needs outbound access to GitHub, npm and Playwright's browser downloads.
+- **Windows:** install Git for Windows with Bash at `C:/Program Files/Git/bin/bash.exe`, and put Git and `jq` on the runner service account's PATH. The workflow selects Node 24 and runs `npm ci`; it does not require Chocolatey or administrator privileges to install packages during CI.
+
+The release job also needs `gh` on the Linux runner. One Linux runner can execute the check and browser jobs sequentially; additional runner services must use separate work directories.
 
 ## Documentation site
 
