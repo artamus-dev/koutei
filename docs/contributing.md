@@ -80,7 +80,7 @@ Register runners through **Settings → Actions → Runners → New self-hosted 
   ```
 
   This provisioning command needs root/sudo access. CI downloads the pinned browser as the runner service user, without installing system packages on each run. The runner needs outbound access to GitHub, npm and Playwright's browser downloads.
-- **Windows:** install Git for Windows with Bash at `C:/Program Files/Git/bin/bash.exe`, and put Git and `jq` on the runner service account's PATH. The workflow selects Node 24 and runs `npm ci`; it does not require Chocolatey or administrator privileges to install packages during CI.
+- **Windows:** install Git for Windows with Bash at `C:/Program Files/Git/bin/bash.exe`, and put Git on the runner service account's PATH. CI downloads a pinned, SHA-256-verified `jq` executable into its temporary directory and adds it to the job PATH. The workflow selects Node 24 and runs `npm ci`; it does not require Chocolatey or administrator privileges to install packages during CI.
 
 The release job also needs `gh` on the Linux runner. One Linux runner can execute the check and browser jobs sequentially; additional runner services must use separate work directories.
 

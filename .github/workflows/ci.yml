@@ -61,6 +61,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+      - name: Install pinned jq
+        run: |
+          if not exist "%RUNNER_TEMP%\koutei-jq" mkdir "%RUNNER_TEMP%\koutei-jq"
+          curl.exe --fail --location --silent --show-error https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-windows-amd64.exe --output "%RUNNER_TEMP%\koutei-jq\jq.exe"
+          if errorlevel 1 exit /b %errorlevel%
+          node -e "const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const dir=path.join(process.env.RUNNER_TEMP,'koutei-jq');if(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'jq.exe'))).digest('hex')!=='23cb60a1354eed6bcc8d9b9735e8c7b388cd1fdcb75726b93bc299ef22dd9334')throw Error('jq checksum mismatch');fs.appendFileSync(process.env.GITHUB_PATH,dir+'\n');"
       - name: Check test prerequisites
         run: |
           "%E2E_BASH%" -e -c "uname -s; command -v git; command -v jq"
