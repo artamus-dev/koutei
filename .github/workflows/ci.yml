@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        shell: bash
+        shell: '"C:/Program Files/Git/bin/bash.exe" --noprofile --norc -e -o pipefail {0}'
     env:
       E2E_BASH: C:/Program Files/Git/bin/bash.exe
     steps:
