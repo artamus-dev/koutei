@@ -2,6 +2,9 @@
   "name": "koutei",
   "private": true,
   "type": "module",
+  "bin": {
+    "koutei": "bin/koutei.mjs"
+  },
   "scripts": {
     "doctor": "node scripts/doctor.mjs",
     "dashboard": "node dashboard/server.mjs",

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 kit=$(cd -P "$(dirname "$0")" && pwd -P)
-chmod +x "$kit"/skills/*/scripts/*.sh
+chmod +x "$kit"/skills/*/scripts/*.sh "$kit/bin/koutei.mjs"
 
 seen=
 for dir in "$HOME/.agents/skills" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" "${CODEX_HOME:-$HOME/.codex}/skills"; do
@@ -46,6 +46,6 @@ grep -qxF '.koutei/' "$excludes" 2> /dev/null || echo '.koutei/' >> "$excludes"
 if command -v node > /dev/null; then
   node "$kit/scripts/setup.mjs"
 else
-  echo 'skip agent setup: Node.js missing. Run brew install git gh node jq, then rerun bash install.sh.' >&2
+  echo 'skip agent setup: Node.js missing. Install git, gh, Node.js 18+ and jq (macOS: brew install git gh node jq; Linux: your package manager), then rerun bash install.sh.' >&2
   exit 1
 fi

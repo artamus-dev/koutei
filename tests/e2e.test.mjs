@@ -933,6 +933,28 @@ function stubs(ctx) {
   return { bin: bin + path.delimiter, out };
 }
 
+function notifySendStub(ctx) {
+  const bin = path.join(ctx.dir, "nsbin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "notify-send"), '#!/usr/bin/env bash\necho "$@" > "$OUT"\n', { mode: 0o755 });
+  // Keep osascript out of PATH so the Linux branch runs on macOS too.
+  const PATH = [bin, ...ctx.env.PATH.split(path.delimiter).filter(d => !fs.existsSync(path.join(d, "osascript")))].join(path.delimiter);
+  return { PATH, out: fwd(path.join(ctx.dir, "notify-send.out")) };
+}
+
+T("notify uses notify-send on Linux and survives its failure without a desktop session", (t) => {
+  const ctx = mkCtx(t);
+  const ok = notifySendStub(ctx);
+  const r = sh(ctx, NOTIFY, ["hello linux"], { env: { PATH: ok.PATH, OUT: ok.out } });
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.stdout.trim(), "hello linux");
+  assert.equal(fs.readFileSync(ok.out, "utf8").trim(), "koutei hello linux");
+  fs.writeFileSync(path.join(ctx.dir, "nsbin", "notify-send"), "#!/usr/bin/env bash\nexit 1\n", { mode: 0o755 });
+  const failed = sh(ctx, NOTIFY, ["still here"], { env: { PATH: ok.PATH } });
+  assert.equal(failed.code, 0, failed.stderr);
+  assert.equal(failed.stdout.trim(), "still here");
+});
+
 T("notify shows a desktop notification and echoes the message when there is no webhook", (t) => {
   const ctx = mkCtx(t);
   const s = stubs(ctx);
@@ -1007,8 +1029,8 @@ T("notify falls back to the desktop when the chat provider fails", async (t) => 
 
 T("notify just echoes the message where no notifier exists", (t) => {
   const ctx = mkCtx(t);
-  const probe = spawnSync(BASH, ["-c", "command -v osascript"], { env: ctx.env });
-  if (probe.status === 0) return t.skip("osascript exists on this machine; covered by the stubbed test");
+  const probe = spawnSync(BASH, ["-c", "command -v osascript || command -v notify-send"], { env: ctx.env });
+  if (probe.status === 0) return t.skip("a desktop notifier exists on this machine; covered by the stubbed tests");
   const r = sh(ctx, NOTIFY, ["hello"]);
   assert.equal(r.code, 0);
   assert.equal(r.stdout.trim(), "hello");

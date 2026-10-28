@@ -65,8 +65,8 @@ test("invalid evidence URLs cannot prove a pass; restricted report links can", (
 });
 
 test("event.sh preserves prior acceptance and validates metadata without acceptance", t => {
-  const bash = process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "bash";
-  if (spawnSync(bash, ["--version"]).status !== 0) return t.skip("Bash unavailable");
+  const bash = process.env.E2E_BASH || (process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "bash");
+  if (spawnSync(bash, ["-c", "true"]).status !== 0) return t.skip(`bash unavailable at ${bash}`);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "koutei-delivery-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const event = path.resolve("skills/ticket/scripts/event.sh");

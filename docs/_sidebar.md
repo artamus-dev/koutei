@@ -1,0 +1,16 @@
+- Getting started
+  - [Overview](/)
+  - [How it works](how-it-works.md)
+  - [Setup](setup.md)
+  - [Usage](usage.md)
+  - [Examples](examples.md)
+- Features
+  - [Dashboard](dashboard.md)
+  - [Review duty](review-duty.md)
+  - [Chat: Slack, Teams](chat.md)
+- Reference
+  - [Configuration](configuration.md)
+  - [Scripts](scripts.md)
+  - [Troubleshooting](troubleshooting.md)
+  - [FAQ](faq.md)
+  - [Contributing](contributing.md)

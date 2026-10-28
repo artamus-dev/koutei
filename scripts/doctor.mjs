@@ -80,7 +80,7 @@ async function reachable(transport) {
 const rabbitRequired = env.SKIP_CODERABBIT !== "1";
 for (const cmd of ["git", "gh", "node", "jq", "ocr", "codex", "coderabbit"]) {
   const result = command(cmd, ["--version"]);
-  report(`CLI ${cmd}`, result.status === 0 ? "ok" : "missing", `Install ${cmd}; see ${setup} and README.md#setup-macos`, cmd !== "coderabbit" || rabbitRequired);
+  report(`CLI ${cmd}`, result.status === 0 ? "ok" : "missing", `Install ${cmd}; see ${setup} and docs/setup.md`, cmd !== "coderabbit" || rabbitRequired);
 }
 for (const [cmd, args, fix] of [["gh", ["auth", "status"], "gh auth login"], ["codex", ["login", "status"], "codex login"], ["coderabbit", ["auth", "status"], "coderabbit auth login"]]) {
   report(`Authentication ${cmd}`, command(cmd, args).status === 0 ? "ok" : "not authenticated", `Run ${fix}`, cmd !== "coderabbit" || rabbitRequired);
@@ -118,5 +118,5 @@ if (!slack && Array.isArray(servers)) {
   }
 }
 // App-owned connectors are visible to the host agent, not this terminal process.
-report("Slack connector or webhook", slack ? "ok" : "missing", "Verify your agent's Slack app connector, or set SLACK_WEBHOOK_URL (see README.md#chat-slack-teams)", false);
+report("Slack connector or webhook", slack ? "ok" : "missing", "Verify your agent's Slack app connector, or set SLACK_WEBHOOK_URL (see docs/chat.md)", false);
 process.exitCode = failed ? 1 : 0;
