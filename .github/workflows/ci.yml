@@ -23,7 +23,7 @@ jobs:
   check:
     # Self-hosted runners must not run fork PR code.
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Linux, vultr]
     timeout-minutes: 10
     defaults:
       run:
@@ -40,13 +40,65 @@ jobs:
           command -v bash
           command -v git
           command -v jq
+      - run: npm ci
       - run: npm run lint
       - run: npm test
 
+  windows:
+    # Self-hosted runners must not run fork PR code.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows]
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: cmd
+    env:
+      E2E_BASH: C:/Program Files/Git/bin/bash.exe
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install pinned jq
+        run: |
+          if not exist "%RUNNER_TEMP%\koutei-jq" mkdir "%RUNNER_TEMP%\koutei-jq"
+          curl.exe --fail --location --silent --show-error https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-windows-amd64.exe --output "%RUNNER_TEMP%\koutei-jq\jq.exe"
+          if errorlevel 1 exit /b %errorlevel%
+          node -e "const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const dir=path.join(process.env.RUNNER_TEMP,'koutei-jq');if(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,'jq.exe'))).digest('hex')!=='23cb60a1354eed6bcc8d9b9735e8c7b388cd1fdcb75726b93bc299ef22dd9334')throw Error('jq checksum mismatch');fs.appendFileSync(process.env.GITHUB_PATH,dir+'\n');"
+      - name: Check test prerequisites
+        run: |
+          "%E2E_BASH%" -e -c "uname -s; command -v git; command -v jq"
+          if errorlevel 1 exit /b %errorlevel%
+          git --version
+          jq --version
+      - run: npm ci
+      - run: node --test tests/process.test.mjs tests/doctor.test.mjs tests/waiters-performance.test.mjs
+      - run: node --test --test-name-pattern=waiter tests/e2e.test.mjs
+
+  browser:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, vultr]
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run playwright -- install chromium
+      - run: npm run test:browser
+
   prerelease:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: check
-    runs-on: [self-hosted, Linux]
+    needs: [check, windows, browser]
+    runs-on: [self-hosted, Linux, vultr]
     timeout-minutes: 5
     permissions:
       contents: write

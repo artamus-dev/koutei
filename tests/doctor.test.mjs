@@ -23,9 +23,13 @@ function fixture(t) {
 const [cmd, ...args] = process.argv.slice(2);
 if (process.env.FAIL_AUTH === cmd && args.includes('status')) process.exit(1);
 if (cmd === 'claude') console.log(process.env.MISSING_MCP ? '' : 'unrelated: fake - ✓ Connected');
-else if (cmd === 'codex' && args[0] === 'mcp') console.log(JSON.stringify(process.env.MISSING_MCP ? [] : [{name:'unrelated',enabled:true,auth_status:process.env.OAUTH ? 'o_auth' : 'unsupported',transport:{type:'stdio',command:process.execPath,args:[__filename,'server']}}]));
+else if (cmd === 'codex' && args[0] === 'mcp') console.log(JSON.stringify(process.env.MISSING_MCP ? [] : [{name:process.env.PROBE_TREE ? 'slack' : 'unrelated',enabled:true,auth_status:process.env.OAUTH ? 'o_auth' : 'unsupported',transport:{type:'stdio',command:process.execPath,args:[__filename,'server']}}]));
 else if (cmd === 'server') {
   if (process.env.BROKEN_MCP) process.exit(1);
+  if (process.env.PROBE_TREE) {
+    const child = require('node:child_process').spawn(process.execPath, ['-e', 'process.on("SIGTERM",()=>{});setInterval(()=>{},1000)'], {stdio:'ignore',windowsHide:true});
+    require('node:fs').writeFileSync(process.env.PROBE_TREE, String(child.pid));
+  }
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', data => { for (const line of data.trim().split('\\n')) {
     const request = JSON.parse(line);
@@ -106,4 +110,20 @@ test("an undetected Slack connector is optional because app connectors are host-
   const result = fixture(t).run({ SLACK_WEBHOOK_URL: "" });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /missing \[optional\] Slack connector or webhook.*Slack app connector/);
+});
+
+test("doctor stops the MCP probe's descendants before returning", t => {
+  const f = fixture(t);
+  const pidFile = path.join(f.home, 'probe-pid');
+  let pid;
+  try {
+    const result = f.run({ SLACK_WEBHOOK_URL: '', PROBE_TREE: pidFile });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /ok \[optional\] Slack connector/);
+    pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  } finally {
+    if (!pid && fs.existsSync(pidFile)) pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    if (pid) { try { process.kill(pid, 'SIGKILL'); } catch {} }
+  }
 });

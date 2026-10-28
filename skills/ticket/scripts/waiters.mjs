@@ -3,16 +3,44 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runGh } from './gh.mjs';
+import { runChild } from './process.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const home = process.env.KOUTEI_HOME || path.join(os.homedir(), '.koutei');
 const dir = path.join(home, 'waiters');
+const historyDir = path.join(dir, 'history');
+const LOG_LIMIT = 1 << 20;
+const HISTORY_LIMIT = 50;
+const NOTIFY_TIMEOUT_MS = Number(process.env.KOUTEI_NOTIFY_TIMEOUT_MS) || 45000;
 const bash = process.env.KOUTEI_BASH || process.env.E2E_BASH || (process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash');
 const keyFor = ticket => createHash('sha256').update(ticket).digest('hex');
 const save = (file, job) => { fs.writeFileSync(`${file}.tmp`, JSON.stringify(job)); fs.renameSync(`${file}.tmp`, file); };
+
+const readJob = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+// Terminal jobs leave the recurring resume scan. The rename is atomic: a crash leaves the job in exactly one place.
+function archive(file) {
+  fs.mkdirSync(historyDir, { recursive: true });
+  const name = `${path.basename(file, '.json')}.${String(Date.now()).padStart(13, '0')}.${randomBytes(4).toString('hex')}.json`;
+  try { fs.renameSync(file, path.join(historyDir, name)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+
+function history(key) {
+  let names;
+  try { names = fs.readdirSync(historyDir); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
+  return names.filter(n => /^[a-f0-9]{64}\.\d{13}\.[a-f0-9]{8}\.json$/.test(n) && (!key || n.startsWith(`${key}.`)))
+    .sort((a, b) => a.slice(65).localeCompare(b.slice(65))).slice(-HISTORY_LIMIT)
+    .flatMap(n => { try { return [readJob(path.join(historyDir, n))]; } catch { return []; } });
+}
+
+// Best effort: a failed rotation only leaves the log long.
+function rotate(log) {
+  try { if (fs.statSync(log).size > LOG_LIMIT) fs.renameSync(log, `${log}.1`); } catch {}
+}
 
 export function validateJob(job) {
   if (!job.ticket || !path.isAbsolute(job.cwd) || !['pr', 'staging'].includes(job.kind)) throw new Error('Invalid waiter job');
@@ -22,7 +50,9 @@ export function validateJob(job) {
 }
 
 function launch(key) {
-  const log = fs.openSync(path.join(dir, `${key}.log`), 'a');
+  const logFile = path.join(dir, `${key}.log`);
+  rotate(logFile);
+  const log = fs.openSync(logFile, 'a');
   try {
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), 'worker', key], { detached: true, stdio: ['ignore', log, log], windowsHide: true });
     child.on('error', error => console.error(`Could not start waiter: ${error.message}`));
@@ -45,20 +75,24 @@ async function worker(key) {
     return worker(key);
   }
   fs.writeFileSync(path.join(lock, 'pid'), String(process.pid));
+  const stop = new AbortController();
+  const logFile = path.join(dir, `${key}.log`);
+  const log = chunk => { rotate(logFile); fs.appendFileSync(logFile, chunk); };
+  const onSignal = name => { process.exitCode = name === 'SIGINT' ? 130 : 143; stop.abort(new Error(`${name} received`)); };
+  const handlers = ['SIGINT', 'SIGTERM'].map(name => [name, () => onSignal(name)]);
+  for (const [name, handler] of handlers) process.once(name, handler);
   try {
-    let job = validateJob(JSON.parse(fs.readFileSync(file, 'utf8')));
+    let job = validateJob(readJob(file));
     Object.assign(process.env, job.env || {});
-    if (job.state !== 'pending') return;
+    if (job.state !== 'pending') { archive(file); return; }
     while (job.state === 'pending') {
       let output = '';
-      const code = await new Promise((resolve, reject) => {
-        const child = spawn(bash, [path.join(here, `wait-${job.kind === 'pr' ? 'pr' : 'staging'}.sh`).replaceAll('\\', '/'), job.target, ...job.flags], { cwd: job.cwd, env: { ...process.env, TICKET: job.ticket, KOUTEI_NO_BROWSER: '1' }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-        child.stdout.on('data', chunk => { process.stdout.write(chunk); output = (output + chunk).slice(-8192); });
-        child.stderr.on('data', chunk => process.stderr.write(chunk));
-        child.once('error', reject);
-        child.once('exit', resolve);
+      const { status: code } = await runChild(bash, [path.join(here, `wait-${job.kind === 'pr' ? 'pr' : 'staging'}.sh`).replaceAll('\\', '/'), job.target, ...job.flags], {
+        cwd: job.cwd, env: { ...process.env, TICKET: job.ticket, KOUTEI_NO_BROWSER: '1' }, stdio: ['ignore', 'pipe', 'pipe'], signal: stop.signal,
+        onStdout: chunk => { log(chunk); output = (output + chunk).slice(-8192); }, onStderr: log
       });
-      if (code === 2) { await new Promise(resolve => setTimeout(resolve, 60000)); continue; }
+      stop.signal.throwIfAborted();
+      if (code === 2) { await delay(60000, undefined, { signal: stop.signal }); continue; }
       job.state = code === 0 ? 'complete' : 'needs';
       job.exitCode = code;
       job.result = output.trim().split(/\r?\n/).at(-1) || '';
@@ -81,10 +115,24 @@ async function worker(key) {
         }
       }
       save(file, job);
-      const notification = spawnSync(process.execPath, [path.join(here, 'chat.mjs'), 'notify', `${job.ticket}: ${job.kind} ${job.state}. ${job.result || job.target}`], { cwd: job.cwd, stdio: 'inherit', windowsHide: true });
-      if (notification.status !== 0) console.error('Notification pending: configure chat and notify manually.');
+      archive(file);
+      let tail = '';
+      const add = chunk => { tail = (tail + chunk).slice(-8192); };
+      try {
+        const { status } = await runChild(process.execPath, [path.join(here, 'chat.mjs'), 'notify', `${job.ticket}: ${job.kind} ${job.state}. ${job.result || job.target}`], {
+          cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: NOTIFY_TIMEOUT_MS, signal: stop.signal, onStdout: add, onStderr: add
+        });
+        if (status !== 0) log('Notification pending: configure chat and notify manually.\n');
+      } catch (error) { log(`Notification pending: ${error.message}\n`); }
+      if (tail) log(tail.endsWith('\n') ? tail : `${tail}\n`);
     }
-  } finally { fs.rmSync(lock, { recursive: true }); }
+  } catch (error) {
+    if (!stop.signal.aborted) throw error;
+    log(`Waiter stopped (${stop.signal.reason.message}); job stays pending for resume.\n`);
+  } finally {
+    for (const [name, handler] of handlers) process.off(name, handler);
+    if (fs.readFileSync(path.join(lock, 'pid'), 'utf8') === String(process.pid)) fs.rmSync(lock, { recursive: true });
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -98,17 +146,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const key = keyFor(ticket), file = path.join(dir, `${key}.json`);
       if (fs.existsSync(`${file}.lock`)) throw new Error('Waiter is active; inspect status before recovery');
       if (fs.existsSync(file)) {
-        if (JSON.parse(fs.readFileSync(file, 'utf8')).state === 'pending') throw new Error('Ticket already has a pending waiter; use resume');
-        save(file, job);
-      } else fs.writeFileSync(file, JSON.stringify(job), { flag: 'wx' });
+        if (readJob(file).state === 'pending') throw new Error('Ticket already has a pending waiter; use resume');
+        archive(file);
+      }
+      fs.writeFileSync(file, JSON.stringify(job), { flag: 'wx' });
       launch(key); console.log(file);
     } else if (command === 'resume' || command === 'status') {
-      for (const name of fs.readdirSync(dir).filter(n => /^[a-f0-9]{64}\.json$/.test(n))) {
-        const job = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-        if (ticket && job.ticket !== ticket) continue;
+      const names = ticket ? [`${keyFor(ticket)}.json`] : fs.readdirSync(dir).filter(n => /^[a-f0-9]{64}\.json$/.test(n));
+      for (const name of names) {
+        const file = path.join(dir, name);
+        let job;
+        try { job = readJob(file); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+        if (job.state !== 'pending' && !fs.existsSync(`${file}.lock`)) { archive(file); continue; }
         if (command === 'resume' && job.state === 'pending') launch(name.slice(0, -5));
         console.log(JSON.stringify(job));
       }
+      if (command === 'status') for (const job of history(ticket && keyFor(ticket))) console.log(JSON.stringify(job));
     } else throw new Error('Usage: waiters.mjs start <ticket> pr|staging <target> [--merge] [--no-approval] | resume [ticket] | status [ticket]');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

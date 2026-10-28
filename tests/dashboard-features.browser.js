@@ -1,14 +1,16 @@
 // Run with playwright-cli run-code --filename=tests/dashboard-features.browser.js
 async page => {
   const check = (value, message) => { if (!value) throw new Error(message); };
+  let archiveHistoryFetches = 0;
+  let holdArchive = null;
   const now = Date.now();
   const e = (offset, stage, status, extra = {}) => ({ ticket: 'FAKE-1', ts: new Date(now + offset).toISOString(), stage, status, ...extra });
   const events = [e(-600000, 'workspace', 'ok', { title: 'Fake recovery ticket', repo: 'fake/app', branch: 'fake/recovery', worktree: '/fake/work', sessionId: 'fake-session' }), e(-300000, 'implement', 'start'), e(-1000, 'heartbeat', 'start', { sessionId: 'fake-session' })];
   const archived = [e(-600000, 'implement', 'start', { title: 'Archived duplicate', pr: 'https://example.test/pull/321', repo: 'archive/only' }), e(-300000, 'implement', 'fail', { detail: 'Fake failure' })];
   await page.unrouteAll();
   await page.route('**/api/events', route => route.fulfill({ json: { demo: true, events } }));
-  await page.route('**/api/archives', route => route.fulfill({ json: { archives: [{ id: 'fake-archive', date: new Date(now).toISOString(), tickets: ['FAKE-1'] }] } }));
-  await page.route('**/api/archives/fake-archive', route => route.fulfill({ json: { events: archived } }));
+  await page.route('**/api/archives', route => route.fulfill({ json: { archives: [{ id: 'fake-archive', date: new Date(now).toISOString(), tickets: ['FAKE-1'], records: [{ id: 'FAKE-1', title: 'Archived duplicate', repo: 'archive/only', branch: '', pr: 'https://example.test/pull/321', url: '', status: 'fail', type: 'feature', stage: 'implement', done: false, needsYou: false, created: archived[0].ts }] }] } }));
+  await page.route('**/api/archives/fake-archive', async route => { archiveHistoryFetches++; if (holdArchive) await holdArchive; return route.fulfill({ json: { events: archived } }); });
   await page.addInitScript(() => {
     localStorage.clear();
     window.EventSource = class extends EventTarget { constructor() { super(); window.testStream = this; } };
@@ -28,7 +30,26 @@ async page => {
   await page.getByRole('button', { name: 'Copy resume prompt', exact: true }).click();
   check((await page.evaluate(() => window.testCopied)).includes('/fake/work'), 'Copy includes worktree');
   check((await page.locator('.time-breakdown').innerText()).includes('Implementation'), 'Timing exists');
+  const liveLog = page.locator('#receipt-body details.r-log').filter({ hasText: 'Event log' });
+  check(await liveLog.locator('ol.log').count() === 0, 'Collapsed event log is not built');
+  await liveLog.locator('summary').click();
+  await liveLog.locator('ol.log li').nth(1).waitFor();
+  check(await liveLog.locator('ol.log li').count() === 2, 'Event log builds on expansion');
+  await liveLog.locator('summary').click();
+  await liveLog.locator('ol.log').waitFor({ state: 'detached' });
+  check(await liveLog.locator('ol.log').count() === 0, 'Collapsing event log releases its DOM');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.locator('#rail button[data-ticket="FAKE-1"]').click();
+  await page.evaluate(() => { window.boardNode = document.querySelector('#rail .slip'); });
+  await page.evaluate(() => { window.receiptNode = document.querySelector('#receipt-body').firstElementChild; });
+  await page.evaluate(() => { window.oldHeartbeat = document.querySelector('[data-heartbeat-time]')?.textContent; });
+  events.push(e(1000, 'heartbeat', 'start', { sessionId: 'fake-session' }));
+  await page.evaluate(() => window.testStream.dispatchEvent(new Event('change')));
+  await page.waitForFunction(() => document.querySelector('[data-heartbeat-time]')?.textContent !== window.oldHeartbeat);
+  check(await page.evaluate(() => document.querySelector('#rail .slip').isSameNode(window.boardNode)), 'Heartbeat-only ingest preserves board DOM');
+  check(await page.evaluate(() => document.querySelector('#receipt-body').firstElementChild.isSameNode(window.receiptNode)), 'Heartbeat-only ingest preserves receipt DOM');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  check(await page.evaluate(() => document.querySelector('#receipt-body').childElementCount === 0), 'Closing receipt releases its DOM');
   await page.getByRole('button', { name: 'Desktop off', exact: true }).click();
   check(await page.evaluate(() => window.testNotifications.length) === 0, 'No initial alert');
   events.push(e(1000, 'review', 'start'));
@@ -50,15 +71,39 @@ async page => {
   check(await page.evaluate(() => window.testNotifications.length) === 2, 'Done does not repeat staging alert');
   await page.getByRole('button', { name: 'Archives', exact: true }).click();
   await page.locator('#archives button[data-archive]').waitFor();
+  check(archiveHistoryFetches === 0, 'Archive index does not fetch raw histories');
   await page.locator('#q').fill('pull/321');
   check(await page.locator('#archives button[data-archive]').count() === 1, 'Search finds archived PR');
   check(await page.locator('#archives button[data-ticket]').count() === 0, 'Search filters current tickets');
   await page.locator('#archives button[data-archive]').click();
+  await page.waitForFunction(() => document.querySelector('#receipt-body .r-title')?.textContent.includes('Archived duplicate'));
+  check(archiveHistoryFetches === 1, 'Selected archive fetches only its history');
   await page.locator('#receipt-body .r-title').filter({ hasText: 'Archived duplicate' }).waitFor();
   check((await page.locator('#receipt-body').innerText()).includes('Archived duplicate'), 'Duplicate ID opens archived version');
   check(await page.getByRole('button', { name: 'Copy resume prompt' }).count() === 0, 'Archives stay read-only');
+  check(await page.locator('#receipt-body details').filter({ hasText: 'Raw events' }).locator('pre').count() === 0, 'Collapsed raw events are not built');
+  await page.locator('#receipt-body details').filter({ hasText: 'Raw events' }).locator('summary').click();
+  await page.locator('#receipt-body details').filter({ hasText: 'Raw events' }).locator('pre').waitFor();
+  check(await page.locator('#receipt-body details').filter({ hasText: 'Raw events' }).locator('pre').count() === 1, 'Raw events build on expansion');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
+  check(await page.locator('#receipt-body').locator('pre').count() === 0, 'Closing archive receipt releases raw event DOM');
+  check(await page.evaluate(() => document.activeElement?.dataset.archive === 'fake-archive'), 'Closing archive receipt restores focus to its archive row');
   await page.locator('#q').fill('');
+  for (const navigate of [() => page.locator('#archives button[data-ticket]').click(), () => page.evaluate(() => { location.hash = '#FAKE-1'; })]) {
+    let release;
+    holdArchive = new Promise(resolve => { release = resolve; });
+    const requested = page.waitForRequest('**/api/archives/fake-archive');
+    await page.locator('#archives button[data-archive]').click();
+    await requested;
+    await navigate();
+    await page.locator('#receipt-body .r-title').filter({ hasText: 'Fake recovery ticket' }).waitFor();
+    holdArchive = null;
+    release();
+    await page.waitForTimeout(300);
+    check((await page.locator('#receipt-body').innerText()).includes('Fake recovery ticket'), 'Late archive response does not replace live receipt');
+    check(!(await page.locator('#receipt-body').innerText()).includes('Archived duplicate'), 'Late archive response leaves no archived receipt');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Failed', exact: true }).click();
   check(await page.locator('#archives button[data-archive]').count() === 1, 'Failed archive filter');
   check(await page.locator('#archives button[data-ticket]').count() === 0, 'Failed filter excludes current Done');

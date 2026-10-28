@@ -118,6 +118,10 @@ function refreshTimers() {
     const t = state.byId.get(el.dataset.agentHealth);
     if (t) el.textContent = agentHealth(t, now);
   }
+  for (const el of document.querySelectorAll("[data-heartbeat-time]")) {
+    const t = state.byId.get(el.dataset.heartbeatTime);
+    if (t?.heartbeat) el.textContent = `Last heartbeat: ${new Date(t.heartbeat.ts).toLocaleString()}`;
+  }
   const selected = state.archived ? state.archived.byId.get(state.selected) : state.byId.get(state.selected);
   if (selected) {
     const totals = timeBreakdown(selected, state.archived ? Date.parse(state.archived.date) : now);
@@ -138,10 +142,14 @@ const state = {
   loaded: false, error: false, demo: false, home: "", tickets: [], byId: new Map(), live: null,
   q: "", status: "all", type: "all", repo: "all", station: "", view: "rail",
   sort: { key: "", dir: "asc" }, selected: "", showAllDone: false, logOpen: false,
-  archivesOpen: false, archives: [], archiveTickets: new Map(), archived: null, clearing: false,
+  archivesOpen: false, archives: [], archived: null, clearing: false,
 };
 let trigger = null; // { id, scope } of the element that opened the receipt
 let receiptSig = "";
+let archiveRequest = 0;
+let receiptRequest = 0;
+let rankedNeeds = [];
+let workflowSig = new Map();
 
 function historyStatus(text) {
   $("#archive-status").hidden = !text;
@@ -149,18 +157,15 @@ function historyStatus(text) {
 }
 
 async function loadArchives() {
+  const request = ++archiveRequest;
   try {
     const res = await fetch("/api/archives");
     if (!res.ok) throw new Error();
-    state.archives = (await res.json()).archives;
-    const loaded = await Promise.all(state.archives.map(async archive => {
-      const response = await fetch(`/api/archives/${encodeURIComponent(archive.id)}`);
-      if (!response.ok) throw new Error();
-      return [archive.id, fold((await response.json()).events)];
-    }));
-    state.archiveTickets = new Map(loaded);
+    const data = await res.json();
+    if (request !== archiveRequest || !state.archivesOpen) return;
+    state.archives = data.archives || [];
     render();
-  } catch { historyStatus("Could not load archives. Close Archives and open it to retry."); }
+  } catch { if (request === archiveRequest && state.archivesOpen) historyStatus("Could not load archives. Close Archives and open it to retry."); }
 }
 
 function renderArchives() {
@@ -169,23 +174,25 @@ function renderArchives() {
     h("h3", {}, "Current tickets"),
     h("ul", {}, state.tickets.filter(t => matches(t)).map(t => h("li", {}, h("button", { type: "button", dataset: { ticket: t.id, scope: "archives" } }, `${t.id} · ${t.title || "Untitled ticket"}`)))),
     ...(!state.archives.length ? [h("p", {}, "No archives yet. Clear moves the current board here.")] : []),
-    ...(!state.tickets.some(t => matches(t)) && ![...state.archiveTickets.values()].flat().some(t => matches(t)) ? [h("p", {}, "No tickets match these filters.")] : []),
-    ...state.archives.filter(archive => (state.archiveTickets.get(archive.id) || []).some(t => matches(t))).map(archive => h("section", {},
+    ...(!state.tickets.some(t => matches(t)) && !state.archives.some(a => a.records?.some(t => matches(t))) ? [h("p", {}, "No tickets match these filters.")] : []),
+    ...state.archives.filter(archive => archive.records?.some(t => matches(t))).map(archive => h("section", {},
       h("h3", {}, new Date(archive.date).toLocaleString()),
       h("p", { class: "mono" }, usageSummary(archive.summary)),
-      h("ul", {}, (state.archiveTickets.get(archive.id) || []).filter(t => matches(t)).map(t => h("li", {}, h("button", {
+      h("ul", {}, (archive.records || []).filter(t => matches(t)).map(t => h("li", {}, h("button", {
         type: "button", dataset: { archive: archive.id, archivedTicket: t.id },
         onclick: async (e) => {
           const button = e.currentTarget;
+          const request = ++receiptRequest;
           button.disabled = true;
           try {
             const res = await fetch(`/api/archives/${encodeURIComponent(archive.id)}`);
             if (!res.ok) throw new Error();
             const tickets = fold((await res.json()).events);
+            if (request !== receiptRequest || !state.archivesOpen) return;
             state.archived = { id: archive.id, date: archive.date, byId: new Map(tickets.map(t => [t.id, t])) };
             receiptSig = "";
             openTicket(t.id, button);
-          } catch { historyStatus("Could not open archived ticket. Try again."); }
+          } catch { if (request === receiptRequest) historyStatus("Could not open archived ticket. Try again."); }
           finally { button.disabled = false; }
         },
       }, `${t.id} · ${t.title || "Untitled ticket"}${t.pr ? ` · ${t.pr}` : ""}`)))))));
@@ -299,7 +306,22 @@ function paintBell() {
 }
 
 function ingest(events) {
-  const next = fold(events).map(withLocalBudget);
+  const folded = fold(events);
+  const signatures = new Map(folded.map(t => [t.id, `${t.heartbeat ? "h" : ""}${JSON.stringify(t.events)}`]));
+  const workflowChanged = !state.loaded || [...signatures].some(([id, sig]) => workflowSig.get(id) !== sig) || signatures.size !== workflowSig.size;
+  if (state.loaded && !workflowChanged) {
+    for (const t of folded) {
+      const old = state.byId.get(t.id);
+      if (old) old.heartbeat = t.heartbeat;
+    }
+    state.error = false;
+    updateControls();
+    refreshTimers();
+    workflowSig = signatures;
+    return;
+  }
+  const next = folded.map(withLocalBudget);
+  workflowSig = signatures;
   dingOnChange(next);
   const prev = state.byId;
   const changed = new Set();
@@ -314,6 +336,7 @@ function ingest(events) {
   const rects = state.view === "rail" ? captureRects() : null;
   state.tickets = next;
   state.byId = new Map(next.map((t) => [t.id, t]));
+  rankedNeeds = rankNeeds(next);
   state.loaded = true;
   state.error = false;
   render();
@@ -426,7 +449,7 @@ function skeletonSlip() {
 
 /* Needs-you strip */
 function renderNeeds() {
-  const list = state.loaded && state.status !== "done" ? rankNeeds(state.tickets).filter((t) => matches(t, true)) : [];
+  const list = state.loaded && state.status !== "done" ? rankedNeeds.filter((t) => matches(t, true)) : [];
   $("#needs").hidden = list.length === 0;
   $("#needs-count").textContent = String(list.length);
   $("#needs-row").replaceChildren(...list.map(needsSlip));
@@ -616,7 +639,7 @@ function updateControls() {
   $("#demo-badge").hidden = !state.demo;
   $("#banner").hidden = !state.error;
 
-  const repos = [...new Set([...state.tickets, ...(state.archivesOpen ? [...state.archiveTickets.values()].flat() : [])].map((t) => t.repo).filter(Boolean))].sort();
+  const repos = [...new Set([...state.tickets, ...(state.archivesOpen ? state.archives.flatMap(a => a.records || []) : [])].map((t) => t.repo).filter(Boolean))].sort();
   const sel = $("#f-repo");
   const have = [...sel.options].slice(1).map((o) => o.value);
   if (have.join("|") !== repos.join("|")) {
@@ -733,6 +756,26 @@ function stageLine(t, key, now) {
     s && (s.detail || s.link) && h("div", { class: "r-detail" }, s.detail && h("p", {}, s.detail), s.link && h("p", {}, extLink(s.link))));
 }
 
+function lazyDetails(summary, renderContent, { className = "r-log", open = false, onOpen } = {}) {
+  const details = h("details", { class: className, open, ontoggle: (e) => {
+    if (e.currentTarget.open) {
+      if (!details.dataset.built) {
+        details.append(renderContent());
+        details.dataset.built = "true";
+      }
+      onOpen?.();
+    } else {
+      details.querySelector(":scope > :not(summary)")?.remove();
+      details.dataset.built = "";
+    }
+  } }, h("summary", {}, summary));
+  if (open) {
+    details.append(renderContent());
+    details.dataset.built = "true";
+  }
+  return details;
+}
+
 function receiptEl(t) {
   const now = state.archived ? Date.parse(state.archived.date) : Date.now();
   const keys = STAGES.filter((s) => t.path.includes(s) || t.stages[s]);
@@ -769,14 +812,13 @@ function receiptEl(t) {
     ? h("p", {}, extLink(t.stagingUrl))
     : h("p", { class: "note" }, t.stages.staging?.detail || "Starts after the merge. The deploy check for the merge commit shows up here.");
 
-  const log = h("details", { class: "r-log", open: state.logOpen, ontoggle: (e) => { state.logOpen = e.currentTarget.open; } },
-    h("summary", {}, `Event log (${t.events.length})`),
-    h("ol", { class: "log" }, t.events.map((e) => h("li", {},
+  const log = lazyDetails(`Event log (${t.events.length})`, () => h("ol", { class: "log" }, t.events.map((e) => h("li", {},
       h("time", { class: "mono", datetime: e.ts }, fmtClock(e.ts)),
       h("span", { class: "mono" }, stageLabel(e.stage, t.type)),
       h("span", { class: `mono st-${e.status}` }, e.status),
       e.link && extLink(e.link),
-      e.detail && h("span", { class: "log-detail" }, e.detail)))));
+      e.detail && h("span", { class: "log-detail" }, e.detail)))), { open: state.logOpen, onOpen: () => { state.logOpen = true; } });
+  log.addEventListener("toggle", () => { state.logOpen = log.open; });
 
   return [
     h("header", {},
@@ -798,7 +840,7 @@ function receiptEl(t) {
     !state.archived && h("section", { class: "r-sec" },
       h("h3", {}, "Resume"),
       h("p", { dataset: { agentHealth: t.id } }, agentHealth(t, now)),
-      t.heartbeat && h("p", { class: "note" }, `Last heartbeat: ${new Date(t.heartbeat.ts).toLocaleString()}`),
+      t.heartbeat && h("p", { class: "note", dataset: { heartbeatTime: t.id } }, `Last heartbeat: ${new Date(t.heartbeat.ts).toLocaleString()}`),
       h("button", { type: "button", class: "session-copy", onclick: async () => {
         try { await navigator.clipboard.writeText(resumePrompt(t)); copyStatus.textContent = "Resume prompt copied"; }
         catch { copyStatus.textContent = "Could not copy. Select the prompt below and copy it manually."; }
@@ -836,6 +878,7 @@ function receiptEl(t) {
         const updated = withLocalBudget(t);
         state.byId.set(t.id, updated);
         state.tickets = state.tickets.map(x => x.id === t.id ? updated : x);
+        rankedNeeds = rankNeeds(state.tickets);
         receiptSig = "";
         render();
       } },
@@ -849,6 +892,7 @@ function receiptEl(t) {
           const updated = recorded || t;
           state.byId.set(t.id, updated);
           state.tickets = state.tickets.map(x => x.id === t.id ? updated : x);
+          rankedNeeds = rankNeeds(state.tickets);
           receiptSig = "";
           render();
         } }, "Use recorded budget"),
@@ -872,7 +916,7 @@ function receiptEl(t) {
       t.prState?.review === "stale" && h("p", { class: "note" }, "The approval predates the latest push. Approve the current head to continue.")),
     hasStaging && h("section", { class: "r-sec" }, h("h3", {}, "Staging"), staging),
     log,
-    state.archived && h("details", { class: "r-log" }, h("summary", {}, "Raw events"), h("pre", {}, JSON.stringify(t.events, null, 2))),
+    state.archived && lazyDetails("Raw events", () => h("pre", {}, JSON.stringify(t.events, null, 2))),
   ].filter(Boolean);
 }
 
@@ -886,10 +930,11 @@ function renderReceipt() {
     el.classList.remove("open");
     el.inert = true;
     receiptSig = "";
+    $("#receipt-body").replaceChildren();
     return;
   }
   const wasOpen = el.classList.contains("open");
-  const sig = `${state.selected}|${state.archived?.id || "live"}|${t ? `${t.updated}|${t.events.length}|${t.heartbeat?.ts || ""}` : state.loaded ? "none" : "loading"}`;
+  const sig = `${state.selected}|${state.archived?.id || "live"}|${t ? `${state.archived ? state.archived.id : workflowSig.get(t.id)}` : state.loaded ? "none" : "loading"}`;
   el.inert = false;
   el.classList.add("open");
   el.setAttribute("aria-labelledby", "receipt-title");
@@ -923,8 +968,9 @@ function markSelected() {
 }
 
 function openTicket(id, origin) {
+  receiptRequest++;
   if (!origin?.dataset.archive) state.archived = null;
-  trigger = { id, scope: origin?.dataset.scope || "rail" };
+  trigger = { id, scope: origin?.dataset.archive ? "archive" : origin?.dataset.scope || "rail", archiveId: origin?.dataset.archive || "" };
   if (location.hash !== `#${id}`) history.pushState(null, "", `#${encodeURIComponent(id)}`);
   state.selected = id;
   markSelected();
@@ -933,20 +979,22 @@ function openTicket(id, origin) {
 
 function closeReceipt() {
   if (!state.selected) return;
+  receiptRequest++;
   const t = trigger;
   state.selected = "";
   state.archived = null;
   if (location.hash) history.pushState(null, "", location.pathname + location.search);
   markSelected();
   renderReceipt();
-  const back = t && [...document.querySelectorAll("[data-ticket]")].find((el) => el.dataset.ticket === t.id && el.dataset.scope === t.scope);
-  const archiveBack = [...document.querySelectorAll("[data-archived-ticket]")].find(el => el.dataset.archivedTicket === t?.id);
+  const back = t?.archiveId ? null : t && [...document.querySelectorAll("[data-ticket]")].find((el) => el.dataset.ticket === t.id && el.dataset.scope === t.scope);
+  const archiveBack = t?.archiveId && [...document.querySelectorAll("[data-archived-ticket]")].find(el => el.dataset.archive === t.archiveId && el.dataset.archivedTicket === t.id);
   (back || archiveBack || $("#main")).focus?.();
 }
 
 function syncFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id === state.selected) return;
+  receiptRequest++;
   state.selected = id;
   state.archived = null;
   if (!id) receiptSig = "";
@@ -1000,6 +1048,7 @@ function wire() {
   $("#archives-toggle").addEventListener("click", () => {
     closeReceipt();
     state.archivesOpen = !state.archivesOpen;
+    if (!state.archivesOpen) { archiveRequest++; state.archives = []; }
     historyStatus("");
     render();
     if (state.archivesOpen) loadArchives();

@@ -11,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as chat from "../../ticket/scripts/chat.mjs";
+import { runChild } from "../../ticket/scripts/process.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -37,6 +38,7 @@ const CFG = {
 };
 const DONE = new Set(["posted", "approved", "failed", "closed", "own"]);
 const RANK = { P1: 0, P2: 1, P3: 2 };
+const controller = new AbortController();
 
 function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { encoding: "utf8", maxBuffer: 64 << 20, ...opts });
@@ -170,7 +172,7 @@ export function chatText({ f, pr, me, model, sha, review, event, blockers, ci, r
 function checkout(repo, n, sha, base) {
   const slug = repo.replace("/", "__");
   const clone = path.join(DIR, "repos", slug);
-  if (!fs.existsSync(path.join(clone, ".git"))) gh(["repo", "clone", repo, clone, "--", "-q"]);
+  if (!fs.existsSync(path.join(clone, ".git"))) gh(["repo", "clone", repo, clone, "--", "-q", "--no-checkout"]);
   git(clone, "fetch", "-q", "origin", `+refs/pull/${n}/head:refs/review/${n}`, base);
   if (git(clone, "rev-parse", `refs/review/${n}`) !== sha) throw new Error("PR head moved while fetching; retrying next pass");
   const wt = path.join(DIR, "worktrees", `${slug}-${n}`);
@@ -180,8 +182,25 @@ function checkout(repo, n, sha, base) {
   return { clone, wt };
 }
 
+// The model header sits at the top of a log that can be huge: stream it and stop at the first match.
+async function logModel(file) {
+  const re = /^model:\s*(\S+)/m;
+  let tail = "";
+  try {
+    for await (const chunk of fs.createReadStream(file, { encoding: "utf8", highWaterMark: 16384 })) {
+      tail += chunk;
+      const m = tail.match(/^model:\s*(\S+)\s/m);
+      if (m) return m[1];
+      tail = tail.slice(tail.lastIndexOf("\n") + 1).slice(-1024);
+    }
+  } catch {
+    return undefined;
+  }
+  return tail.match(re)?.[1];
+}
+
 // Read-only review of the PR head. Never builds, installs or runs the PR's code.
-function review(repo, n, sha, base) {
+async function review(repo, n, sha, base) {
   const out = path.join(DIR, "runs", `${repo.replace("/", "__")}-${n}-${short(sha)}`);
   fs.mkdirSync(out, { recursive: true });
   const { clone, wt } = checkout(repo, n, sha, base);
@@ -189,7 +208,7 @@ function review(repo, n, sha, base) {
     const file = path.join(out, "review.json");
     fs.rmSync(file, { force: true });
     const cmd = env.REVIEW_CMD?.trim().startsWith("[") ? JSON.parse(env.REVIEW_CMD) : [BASH, env.REVIEW_CMD || path.join(HERE, "../../ticket/scripts/crossreview.sh")];
-    const r = run(cmd[0], [...cmd.slice(1), base, out], { cwd: wt, env: { ...env, CROSSREVIEW_P3: "1", TICKET: "" }, timeout: 45 * 60e3 });
+    const r = await runChild(cmd[0], [...cmd.slice(1), base, out], { cwd: wt, env: { ...env, CROSSREVIEW_P3: "1", TICKET: "" }, timeout: 45 * 60e3, signal: controller.signal });
     if (![0, 1].includes(r.status) || !fs.existsSync(file)) throw new Error(`review incomplete (exit ${r.status}); logs in ${out}`);
     let result;
     try {
@@ -202,8 +221,7 @@ function review(repo, n, sha, base) {
           !["ocr", "coderabbit", "codex"].includes(f.source) || typeof f.problem !== "string" || typeof f.fix !== "string")) {
       throw new Error(`review incomplete (invalid output, exit ${r.status}); logs in ${out}`);
     }
-    const codexLog = path.join(out, "codex.log");
-    const model = (fs.existsSync(codexLog) && fs.readFileSync(codexLog, "utf8").match(/^model:\s*(\S+)/m)?.[1]) || env.REVIEW_MODEL || "unknown model";
+    const model = (await logModel(path.join(out, "codex.log"))) || env.REVIEW_MODEL || "unknown model";
     return { result, model };
   } finally {
     try { git(clone, "worktree", "remove", "--force", wt); } catch {}
@@ -243,7 +261,8 @@ async function handle(url, st, me, dryRun) {
     e.status = "queued";
     log(`reviewing ${key} at ${short(e.sha)}`);
     const files = gh(["api", `repos/${repo}/pulls/${pr.number}/files`, "--paginate", "--jq", ".[] | tojson"]).split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
-    const r = review(repo, pr.number, e.sha, pr.baseRefName);
+    const r = await review(repo, pr.number, e.sha, pr.baseRefName);
+    controller.signal.throwIfAborted();
     Object.assign(e, {
       review: r.result, model: r.model, reviewedAt: Date.now(), status: "reviewed",
       files: files.map((x) => ({ filename: x.filename, previous_filename: x.previous_filename, patch: x.patch || "" })),
@@ -381,33 +400,52 @@ async function main(argv) {
   const stateFile = path.join(DIR, "state.json");
   let st = { prs: {} };
   let loaded = false;
+  let dirty = false;
+  const compact = e => {
+    if (DONE.has(e.status) && (e.review || e.files?.length)) {
+      e.review = null;
+      e.files = [];
+      dirty = true;
+    }
+  };
   const save = () => {
-    if (dryRun || !loaded) return;
+    if (dryRun || !loaded || !dirty) return;
     fs.writeFileSync(`${stateFile}.tmp`, JSON.stringify(st, null, 2));
     fs.renameSync(`${stateFile}.tmp`, stateFile);
+    dirty = false;
   };
   try {
     if (fs.existsSync(stateFile)) st = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    else dirty = true;
     loaded = true;
+    for (const entry of Object.values(st.prs)) compact(entry);
     const me = gh(["api", "user", "--jq", ".login"]).trim();
     const queue = new Map();
     const add = (url, threadTs) => {
       const p = tryParse(url);
       if (!p) return log(`ignoring ${url}: not a PR url`);
       const key = `${p.repo}#${p.n}`;
-      if (threadTs) (st.prs[key] ||= { url: p.url, status: "queued" }).threadTs ||= threadTs;
+      if (threadTs && !st.prs[key]?.threadTs) {
+        (st.prs[key] ||= { url: p.url, status: "queued" }).threadTs = threadTs;
+        dirty = true;
+      }
       queue.set(key, p.url);
     };
     if (only) add(only);
     else {
       for (const u of ghLines(["api", `search/issues?q=${encodeURIComponent(CFG.query)}&per_page=50`, "--jq", ".items[].html_url"])) add(u);
+      const oldest = st.slackOldest;
       for (const r of await slackRequests(st)) add(r.url, r.threadTs);
+      if (st.slackOldest !== oldest) dirty = true;
       for (const e of Object.values(st.prs)) if (!DONE.has(e.status) || e.status === "approved") add(e.url);
     }
     for (const [key, url] of queue) {
+      controller.signal.throwIfAborted();
+      const before = JSON.stringify(st.prs[key]);
       try {
         await handle(url, st, me, dryRun);
       } catch (err) {
+        if (controller.signal.aborted) throw err;
         const e = (st.prs[key] ||= { url, status: "queued" });
         e.attempts = (e.attempts || 0) + 1;
         log(`${key}: ${err.message} (attempt ${e.attempts}/${CFG.maxAttempts})`);
@@ -419,6 +457,9 @@ async function main(argv) {
           } catch {}
         }
         process.exitCode = 1;
+      } finally {
+        if (st.prs[key]) compact(st.prs[key]);
+        if (JSON.stringify(st.prs[key]) !== before) dirty = true;
       }
       save();
       held.touch();
@@ -430,6 +471,7 @@ async function main(argv) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => controller.abort(new Error(`Review duty stopped: ${signal}`)));
   main(process.argv.slice(2)).catch((err) => {
     log(err.message);
     process.exitCode = 1;

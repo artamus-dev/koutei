@@ -18,7 +18,7 @@ async page => {
   ];
   await page.unrouteAll();
   await page.route('**/api/events', route => route.fulfill({ json: { demo: true, events } }));
-  await page.route('**/api/archives', route => route.fulfill({ json: { archives: [{ id: 'fake-archive', date: new Date(base).toISOString() }] } }));
+  await page.route('**/api/archives', route => route.fulfill({ json: { archives: [{ id: 'fake-archive', date: new Date(base).toISOString(), records: [{ id: 'FAKE-1', title: 'Archived release', repo: 'fake/app', branch: '', pr: '', url: '', status: 'ok', type: 'feature', stage: 'classify', done: false, needsYou: false, created: new Date(base).toISOString() }] }] } }));
   await page.route('**/api/archives/fake-archive', route => route.fulfill({ json: { events: [e('FAKE-1', -10, 'classify', 'ok', { title: 'Archived release', data: { acceptance: proof, release: 'old' } })] } }));
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('delivery-test')) { localStorage.clear(); sessionStorage.setItem('delivery-test', '1'); }

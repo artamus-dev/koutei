@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
+import { pipeline } from "node:stream";
 import { fold, summarize } from "./fold.js";
 import { demoEvents, nextDemoEvent } from "./demo.mjs";
 
@@ -43,6 +44,8 @@ const STATIC = {
 
 const demoState = demo ? { events: demoEvents(), step: 0 } : null;
 const demoArchives = new Map();
+const archiveCache = new Map();
+let liveCache;
 const archiveId = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_[a-f0-9-]{36}$/;
 
 function eventFiles(dir) {
@@ -73,16 +76,84 @@ function archiveEvents(id) {
   return readEvents(dir);
 }
 
-function listArchives() {
+function fileSignature(dir) {
+  try { return eventFiles(dir).sort().map(f => { const s = fs.statSync(path.join(dir, f)); return `${f}:${s.size}:${s.mtimeMs}`; }).join("|"); }
+  catch { return ""; }
+}
+
+function archiveData(id) {
+  const dir = path.join(archivesDir, id);
+  const signature = demo ? "demo" : fileSignature(dir);
+  const cached = archiveCache.get(id);
+  if (cached?.signature === signature) return cached;
+  let events;
+  if (demo) events = demoArchives.get(id);
+  else {
+    try { if (!fs.lstatSync(dir).isDirectory()) return null; } catch { return null; }
+    events = readEvents(dir);
+  }
+  if (!events) return null;
+  const tickets = fold(events);
+  const data = {
+    id, signature,
+    record: { id, date: id.split("_")[0].replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/, "T$1:$2:$3.$4Z"), summary: summarize(tickets), tickets: [...new Set(events.map(e => e.ticket).filter(Boolean))], records: compactRecords(tickets) },
+    stats: summarize(tickets, true), ticketCount: tickets.length, reported: tickets.filter(t => t.usage).length, tokens: tickets.reduce((n, t) => n + (t.usage?.total || 0), 0),
+  };
+  archiveCache.set(id, data);
+  return data;
+}
+
+function archiveDatas() {
   let ids;
   if (demo) ids = [...demoArchives.keys()];
   else {
-    try { ids = fs.readdirSync(archivesDir); } catch (err) { if (err.code === "ENOENT") return []; throw err; }
+    try { ids = fs.readdirSync(archivesDir); } catch (err) { if (err.code === "ENOENT") ids = []; else throw err; }
   }
-  return ids.filter(id => archiveId.test(id)).sort().reverse().flatMap(id => {
-    const events = archiveEvents(id);
-    return events ? [{ id, date: id.split("_")[0].replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/, "T$1:$2:$3.$4Z"), summary: summarize(fold(events)), tickets: [...new Set(events.map(e => e.ticket).filter(Boolean))] }] : [];
+  const valid = ids.filter(id => archiveId.test(id));
+  const keep = new Set(valid);
+  for (const id of archiveCache.keys()) if (!keep.has(id)) archiveCache.delete(id);
+  return valid.sort().reverse().flatMap(id => archiveData(id) || []);
+}
+
+function listArchives() { return archiveDatas().map(a => a.record); }
+
+function liveData() {
+  const archives = archiveDatas();
+  const sig = `${demo ? String(demoState.events.length) : fileSignature(eventsDir)}#${archives.map(a => `${a.id}:${a.signature}`).join(";")}`;
+  if (liveCache?.signature === sig) return liveCache;
+  const events = readEvents();
+  const tickets = fold(events);
+  const liveSummary = summarize(tickets, true);
+  const summary = {
+    tickets: tickets.length + archives.reduce((n, a) => n + a.ticketCount, 0),
+    reported: tickets.filter(t => t.usage).length + archives.reduce((n, a) => n + a.reported, 0),
+    tokens: tickets.reduce((n, t) => n + (t.usage?.total || 0), 0) + archives.reduce((n, a) => n + a.tokens, 0),
+    stages: liveSummary.stages.map(stage => {
+      const values = [...stage.samples, ...archives.flatMap(a => a.stats.stages.find(s => s.key === stage.key)?.samples || [])].sort((a, b) => a - b);
+      const middle = Math.floor(values.length / 2);
+      return { key: stage.key, count: values.length, median: values.length ? values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2 : null, p90: values.length ? values[Math.ceil(values.length * .9) - 1] : null };
+    }),
+  };
+  liveCache = { signature: sig, json: JSON.stringify({ demo, home: demo ? "(demo data)" : eventsDir, events: compactHeartbeats(events), summary }) };
+  return liveCache;
+}
+
+function compactRecords(tickets) {
+  return tickets.map(({ id, title, repo, detail, needsDetail, branch, pr, url, status, type, stage, done, needsYou, created }) => ({ id, title, repo, detail, needsDetail, branch, pr, url, status, type, stage, done, needsYou, created }));
+}
+
+// fold() applies a heartbeat only for the ticket's current session, and a later one for the same session replaces it.
+function heartbeatKey(e) {
+  return e?.stage === "heartbeat" && e.ticket && e.sessionId && ["start", "ok"].includes(e.status) && !Number.isNaN(Date.parse(e.ts)) ? `${e.ticket}\0${e.sessionId}` : null;
+}
+
+function compactHeartbeats(events) {
+  const latest = new Map();
+  events.forEach((e, i) => {
+    const key = heartbeatKey(e);
+    if (key && !(latest.has(key) && Date.parse(events[latest.get(key)].ts) > Date.parse(e.ts))) latest.set(key, i);
   });
+  return events.filter((e, i) => { const key = heartbeatKey(e); return !key || latest.get(key) === i; });
 }
 
 function clearEvents() {
@@ -113,21 +184,27 @@ function clearEvents() {
   return id;
 }
 
-function signature() {
-  try {
-    return fs.readdirSync(eventsDir).filter((f) => f.endsWith(".jsonl")).sort().map((f) => {
-      try { const s = fs.statSync(path.join(eventsDir, f)); return `${f}:${s.size}:${s.mtimeMs}`; } catch { return f; }
-    }).join("|");
-  } catch { return ""; }
-}
-
 const clients = new Set();
 let debounce = null;
 function broadcast() {
   clearTimeout(debounce);
   debounce = setTimeout(() => {
-    for (const res of clients) res.write("event: change\ndata: {}\n\n");
+    for (const res of clients) writeClient(res, "event: change\ndata: {}\n\n");
   }, 150);
+}
+// A viewer that cannot keep up is dropped; its EventSource reconnects and the hello event reloads current state.
+function writeClient(res, message) {
+  if (!res.destroyed && !res.writableNeedDrain && res.write(message)) return true;
+  clients.delete(res);
+  res.destroy();
+  return false;
+}
+
+let last = "";
+function checkEvents() {
+  if (!clients.size) return;
+  const now = fileSignature(eventsDir);
+  if (now !== last) { last = now; broadcast(); }
 }
 
 const server = http.createServer((req, res) => {
@@ -169,15 +246,18 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === "/api/events") {
+    let data;
+    try { data = liveData(); } catch { res.writeHead(500).end("Could not read events"); return; }
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify({ demo, home: demo ? "(demo data)" : eventsDir, events: readEvents(), summary: summarize([...fold(readEvents()), ...listArchives().flatMap(a => fold(archiveEvents(a.id)))]) }));
+    res.end(req.method === "HEAD" ? undefined : data.json);
     return;
   }
   if (pathname === "/api/stream") {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-    res.write("retry: 3000\n\nevent: hello\ndata: {}\n\n");
     clients.add(res);
+    writeClient(res, "retry: 3000\n\nevent: hello\ndata: {}\n\n");
     req.on("close", () => clients.delete(res));
+    res.on("error", () => clients.delete(res));
     return;
   }
   if (!demo && /^\/reports\/[A-Za-z0-9][A-Za-z0-9_-]*\.(html|md)$/.test(pathname)) {
@@ -185,13 +265,13 @@ const server = http.createServer((req, res) => {
       const reports = fs.realpathSync(path.join(home, "reports"));
       const file = fs.realpathSync(path.join(reports, pathname.slice("/reports/".length)));
       if (path.dirname(file) !== reports || !fs.statSync(file).isFile()) throw new Error("Outside reports");
-      const body = fs.readFileSync(file);
       res.writeHead(200, {
         "Content-Type": pathname.endsWith(".html") ? HTML : "text/plain; charset=utf-8",
         "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
         "X-Content-Type-Options": "nosniff",
       });
-      res.end(req.method === "HEAD" ? undefined : body);
+      if (req.method === "HEAD") { res.end(); return; }
+      pipeline(fs.createReadStream(file), res, () => {});
     } catch { res.writeHead(404, { "Content-Type": "text/plain" }).end("Not found"); }
     return;
   }
@@ -210,17 +290,14 @@ server.on("error", (err) => {
   process.exit(1);
 });
 
-const timers = [setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 25000)];
+const timers = [setInterval(() => { for (const res of clients) writeClient(res, ": ping\n\n"); }, 25000)];
 if (demo) {
   timers.push(setInterval(() => { nextDemoEvent(demoState); broadcast(); }, 12000));
 } else {
-  try { fs.watch(eventsDir, broadcast).on("error", () => {}); } catch {}
+  last = fileSignature(eventsDir);
+  try { fs.watch(eventsDir, (_event, filename) => { if (!filename || String(filename).endsWith(".jsonl")) checkEvents(); }).on("error", () => {}); } catch {}
   // fs.watch misses changes on bind mounts and network drives
-  let last = signature();
-  timers.push(setInterval(() => {
-    const now = signature();
-    if (now !== last) { last = now; broadcast(); }
-  }, 2000));
+  timers.push(setInterval(checkEvents, 2000));
 }
 
 server.listen(port, host, () => {

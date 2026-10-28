@@ -64,7 +64,7 @@ test("invalid evidence URLs cannot prove a pass; restricted report links can", (
   }
 });
 
-test("event.sh preserves prior acceptance across malformed history lines", t => {
+test("event.sh preserves prior acceptance and validates metadata without acceptance", t => {
   const bash = process.env.E2E_BASH || (process.platform === "win32" ? "C:/Program Files/Git/bin/bash.exe" : "bash");
   if (spawnSync(bash, ["-c", "true"]).status !== 0) return t.skip(`bash unavailable at ${bash}`);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "koutei-delivery-"));
@@ -81,6 +81,15 @@ test("event.sh preserves prior acceptance across malformed history lines", t => 
   const latest = JSON.parse(fs.readFileSync(log, "utf8").trim().split(/\r?\n/).at(-1));
   assert.equal(latest.data.acceptance[0].status, "pending");
   assert.deepEqual(latest.data.acceptance[0].evidence, []);
+  const metadata = { note: "preserved", tokenBudget: { limit: 0 }, release: " " };
+  const invalid = spawnSync(bash, [event, "KO-1", "review", "start", `data=${JSON.stringify(metadata)}`], {
+    env: { ...process.env, KOUTEI_HOME: home }, encoding: "utf8",
+  });
+  assert.equal(invalid.status, 0, invalid.stderr);
+  const validated = JSON.parse(fs.readFileSync(log, "utf8").trim().split(/\r?\n/).at(-1));
+  assert.deepEqual(validated.data, { note: "preserved" });
+  assert.match(invalid.stderr, /tokenBudget metadata ignored/);
+  assert.match(invalid.stderr, /release metadata ignored/);
 });
 
 test("validates optional budgets and releases without discarding unrelated event data", () => {
