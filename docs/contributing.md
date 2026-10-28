@@ -59,7 +59,7 @@ GitHub Actions uses Node 24 and `npm ci`. All jobs use self-hosted runners: Linu
 
 - **CI (`check`)** verifies test prerequisites, installs pinned dev tools, runs lint and Node tests. Missing `jq` fails the job instead of silently skipping end-to-end coverage. Local lint includes tracked and non-ignored untracked scripts, skips deleted paths, and checks undefined names and unnecessary escapes as well as JavaScript/shell syntax.
 - **Windows (`windows`)** runs the real Git Bash process, waiter and doctor tests on `[self-hosted, Windows]`.
-- **Browser (`browser`)** installs the pinned Chromium browser and runs the required browser scenarios on `[self-hosted, Linux]`; missing prerequisites fail the job. All test jobs use the same trusted-PR guard.
+- **Browser (`browser`)** installs the pinned Chromium browser and runs the required browser scenarios on `[self-hosted, Linux, vultr]`; missing prerequisites fail the job. All test jobs use the same trusted-PR guard.
 - **Conventions (`conventions`)** validates commits, branch names, PR titles and bodies. Require `check`, `windows`, `browser` and `conventions` in the branch rules for `main` to enforce the gates before merging.
 - **Delivery (`prerelease`)** is manual: choose **Actions → ci → Run workflow**, select **main**, and choose `auto`, `patch`, `minor` or `major`. The workflow first runs CI, then reuses `prerelease.sh` to create a GitHub pre-release and generated notes for that tested commit. Dispatching another branch only runs checks. If `main` advances before the release script checks its head, the release fails; dispatch again to test the new head. Ordinary pushes and PRs never publish releases.
 
@@ -71,7 +71,7 @@ The dashboard runs locally and this repository has no server deployment target. 
 
 ### Self-hosted runner setup
 
-Register runners through **Settings → Actions → Runners → New self-hosted runner**. Keep the default OS labels: `[self-hosted, Linux]` and `[self-hosted, Windows]`. A Windows job cannot run on the Linux machine; it queues until a matching Windows runner is online. Configure each runner as a service and ensure dependencies are visible to its service account (restart the service after PATH changes).
+Register runners through **Settings → Actions → Runners → New self-hosted runner**. Add the custom `vultr` label to the Linux runner and keep the default OS labels: `[self-hosted, Linux, vultr]` and `[self-hosted, Windows]`. A Windows job cannot run on the Linux machine; it queues until a matching Windows runner is online. Configure each runner as a service and ensure dependencies are visible to its service account (restart the service after PATH changes).
 
 - **Linux:** install `bash`, `git`, `jq` and `gh`. The workflow selects Node 24 and runs `npm ci`. For browser checks, install Chromium's system libraries once from a checkout after `npm ci`:
 
