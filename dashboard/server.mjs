@@ -246,8 +246,9 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === "/api/events") {
+    let data;
+    try { data = liveData(); } catch { res.writeHead(500).end("Could not read events"); return; }
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    const data = liveData();
     res.end(req.method === "HEAD" ? undefined : data.json);
     return;
   }

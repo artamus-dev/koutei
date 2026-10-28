@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { runChild, stopTree } from '../skills/ticket/scripts/process.mjs';
 import { spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 
 test('managed child streams output and preserves its exit status', async () => {
   let output = '';
@@ -28,6 +30,33 @@ test('POSIX cleanup finishes when the process-group leader already closed', { ti
   assert.deepEqual(signals, [[-12345, 'SIGTERM'], [-12345, 'SIGKILL']]);
 });
 
+// Allow signal delivery and init reaping, while rejecting descendants that remain live.
+async function gone(pid) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try { process.kill(pid, 0); } catch (error) { if (error.code === 'ESRCH') return true; throw error; }
+    if (process.platform === 'linux') {
+      try { if (fs.readFileSync(`/proc/${pid}/stat`, 'utf8').replace(/^.*\) /s, '')[0] === 'Z') return true; } catch {}
+    }
+    await delay(50);
+  }
+  return false;
+}
+
+test('descendant liveness accepts Linux zombies but rejects live processes', async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { value: 'linux' });
+  t.after(() => Object.defineProperty(process, 'platform', platform));
+  t.mock.method(process, 'kill', () => true);
+  let state = 'Z';
+  t.mock.method(fs, 'readFileSync', file => {
+    assert.equal(file, '/proc/12345/stat');
+    return `12345 (name with ) parentheses) ${state} 1 12345`;
+  });
+  assert.equal(await gone(12345), true);
+  state = 'S';
+  assert.equal(await gone(12345), false);
+});
+
 for (const mode of ['timeout', 'abort']) test(`managed ${mode} stops descendants before returning`, { timeout: 10000 }, async () => {
   const controller = new AbortController();
   let output = '', pid;
@@ -49,7 +78,7 @@ for (const mode of ['timeout', 'abort']) test(`managed ${mode} stops descendants
       },
     }), mode === 'timeout' ? { code: 'ETIMEDOUT' } : /Test cancellation/);
     assert.ok(Number.isInteger(pid) && pid > 0, 'descendant was started');
-    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+    assert.equal(await gone(pid), true, 'descendant is gone');
   } finally {
     if (pid) { try { process.kill(pid, 'SIGKILL'); } catch {} }
   }

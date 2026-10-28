@@ -72,6 +72,19 @@ test("event response compacts heartbeat history and archive index exposes compac
   assert.equal(changed.archives[0].records[0].title, "Updated", "archive modification invalidates cached index record");
 });
 
+test("events answers 500 and stays healthy when the archives directory cannot be read", async t => {
+  const { home, start } = setup(t);
+  const preload = path.join(home, "deny-archives.cjs");
+  fs.writeFileSync(preload, `const fs = require("fs"); const read = fs.readdirSync; fs.readdirSync = (dir, ...rest) => { if (String(dir).endsWith("archives")) throw Object.assign(new Error("denied"), { code: "EACCES" }); return read(dir, ...rest); };`);
+  const origin = await start({ NODE_OPTIONS: `--require ${preload}` });
+  for (let i = 0; i < 2; i++) {
+    const res = await fetch(`${origin}/api/events`);
+    assert.equal(res.status, 500);
+    assert.equal(await res.text(), "Could not read events");
+  }
+  assert.equal((await fetch(`${origin}/`)).status, 200);
+});
+
 test("summary pools raw durations and usage across live and archived tickets, and tracks archive creation and deletion", async t => {
   const { live, archive, start } = setup(t);
   const sec = n => new Date(Date.parse(ts) + n * 1000).toISOString();

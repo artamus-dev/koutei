@@ -7,7 +7,7 @@ node ~/.agents/tools/review-status.mjs diagnose --out <unique-git-metadata-direc
 node ~/.agents/tools/review-status.mjs run --out <unique-git-metadata-directory> --deep --base origin/main --include-untracked
 ```
 
-`--base-commit SHA` replaces `--base REF` for commit comparisons. `--timeout-ms` bounds the entire review command (default 40 minutes); preflight commands have a 30-second deadline. Each invocation requires its own output directory. Neither command logs in, changes organizations, clears findings, nor enables paid usage credits.
+`--base-commit SHA` replaces `--base REF` for commit comparisons. `--timeout-ms` bounds the entire review command (default 40 minutes); preflight commands have a 30-second deadline. Each invocation requires its own output directory; a reused directory has its runner-owned `coderabbit*` files reset at start, and unrelated files are left alone. Neither command logs in, changes organizations, clears findings, nor enables paid usage credits.
 
 `diagnose` checks CLI capabilities and `auth status --agent`. A ready result means authentication succeeded; transport is still `not-tested`. There is no advertised standalone CodeRabbit stream-health endpoint. Only a real review can demonstrate stream completion.
 

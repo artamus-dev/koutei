@@ -37,7 +37,7 @@ export function startServer(home) {
   let log = '';
   proc.stderr.on('data', (d) => (log += d));
   const stop = async () => {
-    if (proc.exitCode !== null) return;
+    if (proc.exitCode !== null || proc.signalCode !== null) return;
     const exited = new Promise((resolve) => proc.once('exit', resolve));
     proc.kill();
     const killer = setTimeout(() => proc.kill('SIGKILL'), 3000);

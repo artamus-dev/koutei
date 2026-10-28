@@ -90,6 +90,24 @@ test('authentication and capability failures do not start a review', async t => 
   }
 });
 
+test('a failed preflight in a reused directory clears the previous run evidence but keeps unrelated files', async t => {
+  const ctx = fixture(t, async options => {
+    emit(options, { type: 'finding', path: 'old.js', message: 'old' });
+    emit(options, { type: 'complete', outcome: 'completed' });
+    return { status: 0 };
+  });
+  assert.equal((await reviewStatus(ctx.options)).complete, true);
+  fs.writeFileSync(path.join(ctx.out, 'ocr.json'), 'keep');
+  const failing = fixture(t, async () => { throw Error('review must not run'); }, { auth: false });
+  const status = await reviewStatus({ ...failing.options, out: ctx.out });
+  assert.equal(status.complete, false);
+  assert.equal(status.finalFindings, null);
+  assert.equal(ctx.saved().complete, false);
+  assert.equal(ctx.findings(), '');
+  for (const name of ['coderabbit.jsonl', 'coderabbit.err', 'coderabbit-findings.provisional.jsonl']) assert.equal(fs.existsSync(path.join(ctx.out, name)), false);
+  assert.equal(fs.readFileSync(path.join(ctx.out, 'ocr.json'), 'utf8'), 'keep');
+});
+
 test('diagnostics distinguish authentication from untested transport', async t => {
   const ctx = fixture(t, async () => { throw Error('review must not run'); });
   const status = await reviewStatus({ ...ctx.options, diagnose: true });

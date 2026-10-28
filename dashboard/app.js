@@ -968,6 +968,7 @@ function markSelected() {
 }
 
 function openTicket(id, origin) {
+  receiptRequest++;
   if (!origin?.dataset.archive) state.archived = null;
   trigger = { id, scope: origin?.dataset.archive ? "archive" : origin?.dataset.scope || "rail", archiveId: origin?.dataset.archive || "" };
   if (location.hash !== `#${id}`) history.pushState(null, "", `#${encodeURIComponent(id)}`);
@@ -993,6 +994,7 @@ function closeReceipt() {
 function syncFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id === state.selected) return;
+  receiptRequest++;
   state.selected = id;
   state.archived = null;
   if (!id) receiptSig = "";

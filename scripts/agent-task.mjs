@@ -266,6 +266,13 @@ function record(o) {
       }
       return emit(summaryOf(r, true));
     }
+    if (o.trace) {
+      if (!path.isAbsolute(o.trace)) fail('--trace must be an absolute path');
+      try { atomicWrite(o.trace, `${JSON.stringify(sanitize(payload), null, 2).slice(0, MAX_INPUT)}\n`, true); } catch (e) {
+        if (e.code === 'EEXIST') fail('--trace destination already exists');
+        throw e;
+      }
+    }
     const changed = r.paths.map((p) => ({ path: p.path, before: p.before, after: hashOwned(ctx.root, p.path) })).filter((p) => p.before !== p.after);
     const quota = status === 'failed' && QUOTA_PHRASES.find((p) => scan.includes(p));
     Object.assign(r, {
@@ -280,10 +287,6 @@ function record(o) {
       withLock(ctx.dir, `quota-${quotaKey(r.provider, r.model)}`, () => {
         atomicWrite(quotaFile(ctx, r.provider, r.model), `${JSON.stringify({ provider: r.provider, model: r.model, taskId: r.taskId, id, phrase: quota, at: r.recordedAt })}\n`);
       });
-    }
-    if (o.trace) {
-      if (!path.isAbsolute(o.trace)) fail('--trace must be an absolute path');
-      atomicWrite(o.trace, `${JSON.stringify(sanitize(payload), null, 2).slice(0, MAX_INPUT)}\n`, true);
     }
     atomicWrite(file, `${JSON.stringify(r, null, 2)}\n`);
     emit(summaryOf(r, false, Boolean(quota)));

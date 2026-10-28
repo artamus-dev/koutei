@@ -24,8 +24,9 @@ export function installAgentTools(directory = path.join(os.homedir(), '.agents',
   const entries = Object.entries(FILES).map(([name, source]) => {
     const bytes = fs.readFileSync(path.join(ROOT, source));
     const target = path.join(dir, name);
-    if (fs.existsSync(target)) {
-      const stat = fs.lstatSync(target);
+    let stat;
+    try { stat = fs.lstatSync(target); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    if (stat) {
       if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`Unsafe install target: ${target}`);
       const current = hash(fs.readFileSync(target));
       if (current !== hash(bytes) && !prior.files.some(file => file.name === name && file.sha256 === current)) throw new Error(`Preserving an existing or edited tool: ${target}`);

@@ -2,6 +2,7 @@
 async page => {
   const check = (value, message) => { if (!value) throw new Error(message); };
   let archiveHistoryFetches = 0;
+  let holdArchive = null;
   const now = Date.now();
   const e = (offset, stage, status, extra = {}) => ({ ticket: 'FAKE-1', ts: new Date(now + offset).toISOString(), stage, status, ...extra });
   const events = [e(-600000, 'workspace', 'ok', { title: 'Fake recovery ticket', repo: 'fake/app', branch: 'fake/recovery', worktree: '/fake/work', sessionId: 'fake-session' }), e(-300000, 'implement', 'start'), e(-1000, 'heartbeat', 'start', { sessionId: 'fake-session' })];
@@ -9,7 +10,7 @@ async page => {
   await page.unrouteAll();
   await page.route('**/api/events', route => route.fulfill({ json: { demo: true, events } }));
   await page.route('**/api/archives', route => route.fulfill({ json: { archives: [{ id: 'fake-archive', date: new Date(now).toISOString(), tickets: ['FAKE-1'], records: [{ id: 'FAKE-1', title: 'Archived duplicate', repo: 'archive/only', branch: '', pr: 'https://example.test/pull/321', url: '', status: 'fail', type: 'feature', stage: 'implement', done: false, needsYou: false, created: archived[0].ts }] }] } }));
-  await page.route('**/api/archives/fake-archive', route => { archiveHistoryFetches++; return route.fulfill({ json: { events: archived } }); });
+  await page.route('**/api/archives/fake-archive', async route => { archiveHistoryFetches++; if (holdArchive) await holdArchive; return route.fulfill({ json: { events: archived } }); });
   await page.addInitScript(() => {
     localStorage.clear();
     window.EventSource = class extends EventTarget { constructor() { super(); window.testStream = this; } };
@@ -88,6 +89,21 @@ async page => {
   check(await page.locator('#receipt-body').locator('pre').count() === 0, 'Closing archive receipt releases raw event DOM');
   check(await page.evaluate(() => document.activeElement?.dataset.archive === 'fake-archive'), 'Closing archive receipt restores focus to its archive row');
   await page.locator('#q').fill('');
+  for (const navigate of [() => page.locator('#archives button[data-ticket]').click(), () => page.evaluate(() => { location.hash = '#FAKE-1'; })]) {
+    let release;
+    holdArchive = new Promise(resolve => { release = resolve; });
+    const requested = page.waitForRequest('**/api/archives/fake-archive');
+    await page.locator('#archives button[data-archive]').click();
+    await requested;
+    await navigate();
+    await page.locator('#receipt-body .r-title').filter({ hasText: 'Fake recovery ticket' }).waitFor();
+    holdArchive = null;
+    release();
+    await page.waitForTimeout(300);
+    check((await page.locator('#receipt-body').innerText()).includes('Fake recovery ticket'), 'Late archive response does not replace live receipt');
+    check(!(await page.locator('#receipt-body').innerText()).includes('Archived duplicate'), 'Late archive response leaves no archived receipt');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Failed', exact: true }).click();
   check(await page.locator('#archives button[data-archive]').count() === 1, 'Failed archive filter');
   check(await page.locator('#archives button[data-ticket]').count() === 0, 'Failed filter excludes current Done');

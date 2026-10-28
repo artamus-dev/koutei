@@ -200,7 +200,27 @@ test("record bounds input, rejects binary and bad status, writes sanitized trace
   assert.ok(r.out.summary.length <= 500);
 });
 
-const REAL_ID = "node:delegated-task:command%3Amcp%3A9c08ccf0-2017-4bfc-b93b-2cdde9e6d4c1%3Adelegate-task%3Aretro-task-receipts-f92d28-20261027-r1";
+test("an existing trace fails as JSON before quota or receipt change; a new trace succeeds", (t) => {
+  const cwd = repo(t);
+  begin(cwd, "tr1");
+  const trace = path.join(cwd, "..", `${path.basename(cwd)}-existing-trace.json`);
+  const fresh = path.join(cwd, "..", `${path.basename(cwd)}-fresh-trace.json`);
+  t.after(() => { fs.rmSync(trace, { force: true }); fs.rmSync(fresh, { force: true }); });
+  fs.writeFileSync(trace, "keep");
+  const quotaFailure = { status: "failed", taskId: "q", error: "You’ve hit your usage limit" };
+  const before = run(cwd, ["show", "--session", SESSION, "--id", "tr1"]).out;
+  const r = record(cwd, "tr1", quotaFailure, ["--trace", trace]);
+  assert.equal(r.code, 1);
+  assert.match(r.out.error, /--trace destination already exists/);
+  assert.equal(fs.readFileSync(trace, "utf8"), "keep");
+  assert.deepEqual(run(cwd, ["show", "--session", SESSION, "--id", "tr1"]).out, before);
+  assert.deepEqual(run(cwd, ["show", "--session", SESSION]).out.unavailable, []);
+  assert.equal(record(cwd, "tr1", quotaFailure, ["--trace", fresh]).code, 0);
+  assert.ok(fs.existsSync(fresh));
+  assert.equal(run(cwd, ["show", "--session", SESSION]).out.unavailable.length, 1);
+});
+
+const REAL_ID ="node:delegated-task:command%3Amcp%3A9c08ccf0-2017-4bfc-b93b-2cdde9e6d4c1%3Adelegate-task%3Aretro-task-receipts-f92d28-20261027-r1";
 
 test("real T3 creation result round-trips: opaque id, option array, waiting/interrupted", (t) => {
   const cwd = repo(t);

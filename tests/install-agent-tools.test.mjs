@@ -19,3 +19,13 @@ test('agent tool install verifies copies and preserves other tools and local edi
   assert.throws(() => installAgentTools(dir), /Preserving an existing or edited tool/);
   assert.match(fs.readFileSync(path.join(dir, 'agent-task.mjs'), 'utf8'), /local edit/);
 });
+
+test('agent tool install rejects dangling and live symlink targets', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'koutei-tools-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const link = path.join(dir, 'agent-task.mjs');
+  try { fs.symlinkSync(path.join(dir, 'missing-target'), link); } catch (error) { return t.skip(`symlinks unsupported: ${error.code}`); }
+  assert.throws(() => installAgentTools(dir), /Unsafe install target/);
+  assert.equal(fs.existsSync(path.join(dir, 'missing-target')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'koutei-agent-tools.json')), false);
+});

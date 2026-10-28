@@ -36,6 +36,7 @@ export async function reviewStatus({ out, base, baseCommit, deep = false, includ
     return status;
   };
   const execute = (args, options = {}) => run(command[0], [...command.slice(1), ...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], timeout, ...options });
+  for (const stale of ['coderabbit.jsonl', 'coderabbit.err', 'coderabbit-findings.provisional.jsonl']) fs.rmSync(file(stale), { force: true });
   fs.writeFileSync(file('coderabbit-findings.jsonl'), '');
   save();
   try {
