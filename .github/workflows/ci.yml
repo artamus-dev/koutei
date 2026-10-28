@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        shell: '"C:/Program Files/Git/bin/bash.exe" --noprofile --norc -e -o pipefail {0}'
+        shell: powershell
     env:
       E2E_BASH: C:/Program Files/Git/bin/bash.exe
     steps:
@@ -63,7 +63,8 @@ jobs:
           node-version: 24
       - name: Check test prerequisites
         run: |
-          "$E2E_BASH" -c 'uname -s; command -v git; command -v jq'
+          & $env:E2E_BASH -e -c 'uname -s; command -v git; command -v jq'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git --version
           jq --version
       - run: npm ci
