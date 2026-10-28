@@ -7,6 +7,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { chromiumUnavailable } from "../scripts/playwright.mjs";
 import { fold, PATHS, STAGES, stageLabel, repeatedFailures } from "../dashboard/fold.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -1014,38 +1015,20 @@ T("notify just echoes the message where no notifier exists", (t) => {
 });
 
 // 10. UI smoke
+// Delegates to the canonical browser runner; the dedicated browser CI lane fails when Chromium is missing, this only skips.
 const hasContent = (f) => fs.existsSync(f) && fs.statSync(f).size > 0;
+const browserMissing = await chromiumUnavailable();
 const UI_SKIP =
   SERVER_SKIP ||
   (!hasContent(path.join(ROOT, "dashboard", "index.html")) || !hasContent(path.join(ROOT, "dashboard", "app.js"))
     ? "dashboard/index.html or app.js is empty"
-    : spawnSync(BASH, ["-c", "command -v playwright-cli"]).status !== 0
-      ? "playwright-cli not available"
-      : false);
+    : browserMissing || false);
 
-test("dashboard renders and sidebar backdrop preserves dismissal and focus", { skip: UI_SKIP, timeout: 60000 }, async (t) => {
-  const ctx = mkCtx(t);
-  const srv = await startServer(ctx, ["--demo"]);
-  const session = `-s=tts-e2e-${process.pid}`;
-  const pw = (...args) => spawnSync(BASH, ["-c", 'playwright-cli "$@"', "playwright-cli", session, ...args], { env: ctx.env, cwd: ctx.dir, encoding: "utf8", timeout: 40000 });
-  try {
-    const opened = pw("open", srv.url);
-    assert.equal(opened.status, 0, opened.stdout + opened.stderr);
-    let text = "";
-    for (const end = Date.now() + 10000; Date.now() < end && !text.includes("PAY-412"); await sleep(300)) text = pw("--raw", "eval", "document.body.innerText").stdout;
-    assert.match(text, /PAY-412/);
-    const sidebar = pw("run-code", `--filename=${fwd(path.join(ROOT, "tests", "sidebar.browser.js"))}`);
-    assert.equal(sidebar.status, 0, sidebar.stdout + sidebar.stderr);
-    assert.match(sidebar.stdout, /PASS: dark backdrop/);
-    const consoleOut = pw("console", "error").stdout;
-    assert.match(consoleOut, /Errors: 0/, consoleOut);
-    const sessionDetails = pw("run-code", "--filename", fwd(path.join(ROOT, "tests", "session-ui.js")));
-    assert.equal(sessionDetails.status, 0, sessionDetails.stdout + sessionDetails.stderr);
-    assert.match(sessionDetails.stdout, /legacy records passed/);
-  } finally {
-    pw("close");
-    await srv.stop();
-  }
+test("dashboard renders and sidebar backdrop preserves dismissal and focus", { skip: UI_SKIP, timeout: 120000 }, async () => {
+  const r = await runAsync(process.execPath, [path.join(ROOT, "scripts", "test-browser.mjs"), "ui"], { cwd: ROOT });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ok ui\/sidebar\.browser\.js: PASS: dark backdrop/);
+  assert.match(r.stdout, /ok ui\/session-ui\.js: .*legacy records passed/);
 });
 
 // 11. Review duty

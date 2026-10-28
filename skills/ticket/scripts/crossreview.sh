@@ -41,17 +41,9 @@ if [ "${SKIP_CODERABBIT:-0}" = 1 ]; then
   : > "$out/coderabbit-findings.jsonl"
 else
 echo "Running CodeRabbit (takes a few minutes)..." >&2
-if coderabbit review --agent --base-commit "$mb" > "$out/coderabbit.jsonl" 2> "$out/coderabbit.err" \
-  && grep '"type":"complete"' "$out/coderabbit.jsonl" | grep -q '"outcome":"completed"'; then
-  grep '"type":"finding"' "$out/coderabbit.jsonl" > "$out/coderabbit-findings.jsonl" || true
-  # An unchanged diff returns 0 findings and "No fresh detailed file review"; the real ones stay in the local store.
-  if grep -q 'No fresh detailed file review' "$out/coderabbit.jsonl"; then
-    coderabbit review findings >> "$out/coderabbit-findings.jsonl" 2>&1 || incomplete=1
-  fi
-else
+if ! node "$here/review-status.mjs" run --out "$out" --base-commit "$mb" > "$out/coderabbit-result.json"; then
   incomplete=1
-  : > "$out/coderabbit-findings.jsonl"
-  echo "CodeRabbit failed; see $out/coderabbit.err" >&2
+  echo "CodeRabbit incomplete; see $out/coderabbit-status.json and $out/coderabbit.err" >&2
 fi
 fi
 
@@ -105,7 +97,7 @@ fi
 cat "$out/review.json"
 read -r verdict count <<< "$(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(r.verdict, r.findings.length)' "$out/review.json")"
 if [ "$incomplete" = 1 ]; then
-  ev needs "CodeRabbit failed, review incomplete" "link=$out/coderabbit.err" "data=@$out/review.json"
+  ev needs "CodeRabbit failed, review incomplete" "link=$out/coderabbit-status.json" "data=@$out/review.json"
   exit 2
 fi
 if [ "$verdict" = pass ]; then

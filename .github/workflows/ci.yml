@@ -40,12 +40,60 @@ jobs:
           command -v bash
           command -v git
           command -v jq
+      - run: npm ci
       - run: npm run lint
       - run: npm test
 
+  windows:
+    # Real Git Bash on a hosted runner; fork PRs are safe here (no secrets, read-only token).
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      E2E_BASH: C:/Program Files/Git/bin/bash.exe
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Install jq
+        shell: pwsh
+        run: |
+          if (-not (Get-Command jq -ErrorAction SilentlyContinue)) {
+            choco install jq --version=1.7.1 --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Check test prerequisites
+        run: |
+          "$E2E_BASH" -c 'uname -s; command -v git; command -v jq'
+          git --version
+          jq --version
+      - run: npm ci
+      - run: node --test tests/process.test.mjs tests/doctor.test.mjs tests/waiters-performance.test.mjs
+      - run: node --test --test-name-pattern=waiter tests/e2e.test.mjs
+
+  browser:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run playwright -- install chromium --with-deps
+      - run: npm run test:browser
+
   prerelease:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: check
+    needs: [check, windows, browser]
     runs-on: [self-hosted, Linux]
     timeout-minutes: 5
     permissions:
