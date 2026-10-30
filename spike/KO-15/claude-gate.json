@@ -1,0 +1,1 @@
+{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"DECISION_FILE=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/decision.txt C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/gate-hook.mjs"}]}]}}

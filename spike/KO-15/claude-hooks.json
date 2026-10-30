@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [{"hooks":[{"type":"command","command":"HOOK_LOG=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/claude-events.jsonl C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/log-hook.mjs"}]}],
+    "UserPromptSubmit": [{"hooks":[{"type":"command","command":"HOOK_LOG=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/claude-events.jsonl C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/log-hook.mjs"}]}],
+    "PreToolUse": [{"hooks":[{"type":"command","command":"HOOK_LOG=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/claude-events.jsonl C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/log-hook.mjs"}]}],
+    "PostToolUse": [{"hooks":[{"type":"command","command":"HOOK_LOG=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/claude-events.jsonl C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/log-hook.mjs"}]}],
+    "Notification": [{"hooks":[{"type":"command","command":"HOOK_LOG=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/claude-events.jsonl C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/log-hook.mjs"}]}],
+    "Stop": [{"hooks":[{"type":"command","command":"HOOK_LOG=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/claude-events.jsonl C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/log-hook.mjs"}]}]
+  }
+}

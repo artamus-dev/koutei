@@ -1,0 +1,1 @@
+{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"REPLY_FILE=C:/Users/kryoware/projects/koutei/.git/worktrees/koutei-KO-15/evidence/reply.txt C:/nvm4w/nodejs/node.exe C:/Users/kryoware/projects/koutei-KO-15/spike/KO-15/stop-reply-hook.mjs"}]}]}}
