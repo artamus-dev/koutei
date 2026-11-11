@@ -75,6 +75,70 @@ test("a new session resets quota state", (t) => {
   assert.equal(other.code, 0);
 });
 
+test("an observed future reset blocks new work and is exposed to the caller", (t) => {
+  const cwd = repo(t);
+  begin(cwd, "future");
+  const resetAt = "2999-11-11T19:10:00+08:00";
+  record(cwd, "future", { structuredContent: { status: "failed", failure: { class: "usage_limit", message: "Claude API rate limit reached.", resetAt } } });
+  const again = begin(cwd, "blocked");
+  assert.equal(again.code, 3);
+  assert.equal(again.out.resetAt, "2999-11-11T11:10:00.000Z");
+  assert.equal(run(cwd, ["show", "--session", SESSION]).out.unavailable[0].resetAt, again.out.resetAt);
+});
+
+test("a known expired reset permits a fresh task without changing the failed receipt", (t) => {
+  const cwd = repo(t);
+  const begun = begin(cwd, "expired");
+  record(cwd, "expired", { status: "failed", error: "insufficient_quota", resetAt: "2000-01-01T00:00:00Z" });
+  const receipt = fs.readFileSync(begun.out.receipt, "utf8");
+  assert.equal(begin(cwd, "retry").code, 0);
+  assert.deepEqual(run(cwd, ["show", "--session", SESSION]).out.unavailable, []);
+  assert.equal(fs.readFileSync(begun.out.receipt, "utf8"), receipt);
+  record(cwd, "retry", { status: "failed", failure: { class: "usage_limit" } });
+  assert.equal(begin(cwd, "reblocked").code, 3);
+});
+
+test("missing, malformed and timezone-free reset values stay blocked", (t) => {
+  const cwd = repo(t);
+  for (const [i, resetAt] of [undefined, "soon", "2000-01-01T00:00:00", "2026-02-30T00:00:00Z", 0].entries()) {
+    const model = `reset-${i}`;
+    begin(cwd, `unknown-${i}`, [], "claude", model);
+    assert.equal(record(cwd, `unknown-${i}`, { status: "failed", failure: { class: "usage_limit", resetAt } }).out.quotaUnavailable, true);
+    const next = begin(cwd, `again-${i}`, [], "claude", model);
+    assert.equal(next.code, 3);
+    assert.equal(next.out.resetAt, null);
+  }
+});
+
+test("late quota results preserve stronger active blocks", (t) => {
+  const future = "2999-01-01T00:00:00.000Z";
+  for (const [first, second, expected] of [
+    [future, "2000-01-01T00:00:00Z", future],
+    [undefined, future, null],
+    ["2998-01-01T00:00:00Z", future, future],
+  ]) {
+    const cwd = repo(t);
+    begin(cwd, "early");
+    begin(cwd, "late");
+    record(cwd, "early", { status: "failed", failure: { class: "usage_limit", resetAt: first } });
+    record(cwd, "late", { status: "failed", failure: { class: "usage_limit", resetAt: second } });
+    const retry = begin(cwd, "retry");
+    assert.equal(retry.code, 3);
+    assert.equal(retry.out.resetAt, expected);
+  }
+});
+
+test("an explicit observed reset can accompany a text-only Claude limit", (t) => {
+  const cwd = repo(t);
+  begin(cwd, "claude-limit", [], "claude", "opus");
+  const r = record(cwd, "claude-limit", { status: "failed", error: "You've hit your 5-hour limit" }, ["--reset-at", "2000-01-01T00:00:00Z"]);
+  assert.equal(r.out.quotaUnavailable, true);
+  assert.equal(begin(cwd, "after-reset", [], "claude", "opus").code, 0);
+  assert.equal(begin(cwd, "not-a-failure").code, 0);
+  assert.equal(record(cwd, "not-a-failure", { status: "completed", failure: { class: "usage_limit", resetAt: "2999-01-01T00:00:00Z" } }).out.quotaUnavailable, false);
+  assert.equal(begin(cwd, "still-available").code, 0);
+});
+
 test("regular failures do not block and quota text on non-failed status is ignored", (t) => {
   const cwd = repo(t);
   begin(cwd, "f1");
