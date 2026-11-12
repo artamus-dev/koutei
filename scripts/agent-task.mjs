@@ -16,10 +16,10 @@ const DONE = ['failed', 'completed', 'cancelled', 'interrupted'];
 const MAX_TASK_ID = 4096;
 const LOCK_WAIT_MS = Number(process.env.AGENT_TASK_LOCK_WAIT_MS) || 10000;
 // Only phrases actually observed from terminal provider failures; anything else is an ordinary failure.
-const QUOTA_PHRASES = ["you've hit your usage limit", 'selected model is at capacity', 'insufficient_quota'];
+const QUOTA_PHRASES = ["you've hit your usage limit", "you've hit your session limit", "you've hit your 5-hour limit", 'claude api rate limit reached', 'selected model is at capacity', 'insufficient_quota'];
 const FLAGS = {
   begin: ['session', 'id', 'provider', 'model', 'paths', 'handoff'],
-  record: ['session', 'id', 'provider', 'model', 'handoff', 'trace'],
+  record: ['session', 'id', 'provider', 'model', 'handoff', 'trace', 'reset-at'],
   show: ['session', 'id'],
 };
 
@@ -148,7 +148,17 @@ function withLock(dir, name, fn) {
 const receiptFile = (ctx, id) => path.join(ctx.dir, 'tasks', `${id}.json`);
 const quotaKey = (provider, model) => sha(`${provider}\0${model}`).slice(0, 32);
 const quotaFile = (ctx, provider, model) => path.join(ctx.dir, 'quota', `${quotaKey(provider, model)}.json`);
+const quotaActive = (quota) => quota && (!quota.resetAt || !Number.isFinite(Date.parse(quota.resetAt)) || Date.parse(quota.resetAt) > Date.now());
 const emit = (obj, code = 0) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exitCode = code; };
+
+function resetAtOf(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return null;
+  const time = Date.parse(value);
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (!Number.isFinite(time) || calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) return null;
+  return new Date(time).toISOString();
+}
 
 function begin(o) {
   const session = ident(o.session, 'session');
@@ -168,7 +178,7 @@ function begin(o) {
       return emit({ ok: true, status: prior.status, id, reused: true, provider, model, branch: prior.branch, head: prior.head, receipt: file });
     }
     const quota = readJson(quotaFile(ctx, provider, model));
-    if (quota) return emit({ ok: false, status: 'unavailable', reason: 'quota', provider, model, since: quota.at, taskId: quota.taskId }, 3);
+    if (quotaActive(quota)) return emit({ ok: false, status: 'unavailable', reason: 'quota', provider, model, since: quota.at, resetAt: quota.resetAt ?? null, taskId: quota.taskId }, 3);
     const receipt = {
       version: 1, session, id, provider, model, root: ctx.root, branch: ctx.branch, head: ctx.head, status: 'begun',
       begunAt: new Date().toISOString(), paths: paths.map((p) => ({ path: p, before: hashOwned(ctx.root, p) })),
@@ -235,7 +245,9 @@ function record(o) {
   const taskId = rawTaskId === undefined || rawTaskId === null ? null : taskIdOf(rawTaskId);
   if (OPEN.includes(status) && !taskId) fail('queued/running results must carry a taskId');
   const options = normalizeOptions(payload.options ?? payload.modelOptions);
-  const textFields = ['summary', 'result', 'error', 'message', 'failureReason'].map((k) => payload[k]).filter((v) => typeof v === 'string');
+  const failure = payload.failure && typeof payload.failure === 'object' ? payload.failure : {};
+  const textFields = [...['summary', 'result', 'error', 'message', 'failureReason'].map((k) => payload[k]), failure.message].filter((v) => typeof v === 'string');
+  const resetAt = resetAtOf(o['reset-at'] ?? failure.resetAt ?? payload.resetAt);
   const summary = (textFields[0] ?? '').slice(0, MAX_SUMMARY);
   const scan = textFields.map((t) => t.slice(0, MAX_SCAN)).join('\n').toLowerCase().replaceAll('’', "'");
 
@@ -274,7 +286,7 @@ function record(o) {
       }
     }
     const changed = r.paths.map((p) => ({ path: p.path, before: p.before, after: hashOwned(ctx.root, p.path) })).filter((p) => p.before !== p.after);
-    const quota = status === 'failed' && QUOTA_PHRASES.find((p) => scan.includes(p));
+    const quota = status === 'failed' && (failure.class === 'usage_limit' ? 'usage_limit' : QUOTA_PHRASES.find((p) => scan.includes(p)));
     Object.assign(r, {
       status, taskId: taskId ?? r.taskId ?? null, options: options ?? r.options ?? null, summary, changed,
       branchAfter: ctx.branch, headAfter: ctx.head, recordedAt: new Date().toISOString(),
@@ -285,7 +297,14 @@ function record(o) {
     }
     if (quota) {
       withLock(ctx.dir, `quota-${quotaKey(r.provider, r.model)}`, () => {
-        atomicWrite(quotaFile(ctx, r.provider, r.model), `${JSON.stringify({ provider: r.provider, model: r.model, taskId: r.taskId, id, phrase: quota, at: r.recordedAt })}\n`);
+        const previous = readJson(quotaFile(ctx, r.provider, r.model));
+        let blockedUntil = resetAt;
+        // A late task result cannot shorten another task's active quota block.
+        if (quotaActive(previous)) {
+          const previousReset = resetAtOf(previous.resetAt);
+          blockedUntil = previousReset && resetAt ? new Date(Math.max(Date.parse(previousReset), Date.parse(resetAt))).toISOString() : null;
+        }
+        atomicWrite(quotaFile(ctx, r.provider, r.model), `${JSON.stringify({ provider: r.provider, model: r.model, taskId: r.taskId, id, phrase: quota, at: r.recordedAt, resetAt: blockedUntil })}\n`);
       });
     }
     atomicWrite(file, `${JSON.stringify(r, null, 2)}\n`);
@@ -308,11 +327,11 @@ function show(o) {
     const r = readJson(receiptFile(ctx, ident(o.id, 'id')));
     return r ? emit(r) : fail('No such task', 1);
   }
-  const list = (sub) => (fs.existsSync(path.join(ctx.dir, sub)) ? fs.readdirSync(path.join(ctx.dir, sub)).filter((f) => f.endsWith('.json')).sort().slice(0, 50) : []);
+  const list = (sub) => (fs.existsSync(path.join(ctx.dir, sub)) ? fs.readdirSync(path.join(ctx.dir, sub)).filter((f) => f.endsWith('.json')).sort() : []);
   emit({
     ok: true,
-    tasks: list('tasks').map((f) => readJson(path.join(ctx.dir, 'tasks', f))).map((r) => ({ id: r.id, status: r.status, provider: r.provider, model: r.model, taskId: r.taskId ?? null })),
-    unavailable: list('quota').map((f) => readJson(path.join(ctx.dir, 'quota', f))).map((q) => ({ provider: q.provider, model: q.model, since: q.at })),
+    tasks: list('tasks').slice(0, 50).map((f) => readJson(path.join(ctx.dir, 'tasks', f))).map((r) => ({ id: r.id, status: r.status, provider: r.provider, model: r.model, taskId: r.taskId ?? null })),
+    unavailable: list('quota').map((f) => readJson(path.join(ctx.dir, 'quota', f))).filter(quotaActive).map((q) => ({ provider: q.provider, model: q.model, since: q.at, resetAt: q.resetAt ?? null })),
   });
 }
 
