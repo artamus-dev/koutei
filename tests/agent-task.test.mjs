@@ -98,6 +98,22 @@ test("a known expired reset permits a fresh task without changing the failed rec
   assert.equal(begin(cwd, "reblocked").code, 3);
 });
 
+test("show includes active quota blocks after fifty expired records", (t) => {
+  const cwd = repo(t);
+  const begun = begin(cwd, "active");
+  record(cwd, "active", { status: "failed", failure: { class: "usage_limit" } });
+  const quotaDir = path.join(path.dirname(path.dirname(begun.out.receipt)), "quota");
+  for (let i = 0; i < 50; i++) {
+    fs.writeFileSync(path.join(quotaDir, `!expired-${i}.json`), JSON.stringify({
+      provider: "expired", model: `model-${i}`, resetAt: "2000-01-01T00:00:00Z",
+    }));
+  }
+  const shown = run(cwd, ["show", "--session", SESSION]);
+  assert.equal(shown.code, 0);
+  assert.deepEqual(shown.out.unavailable.map((q) => `${q.provider}/${q.model}`), ["codex/gpt-x"]);
+  assert.equal(begin(cwd, "blocked").code, 3);
+});
+
 test("missing, malformed and timezone-free reset values stay blocked", (t) => {
   const cwd = repo(t);
   for (const [i, resetAt] of [undefined, "soon", "2000-01-01T00:00:00", "2026-02-30T00:00:00Z", 0].entries()) {

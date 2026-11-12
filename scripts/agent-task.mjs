@@ -327,10 +327,10 @@ function show(o) {
     const r = readJson(receiptFile(ctx, ident(o.id, 'id')));
     return r ? emit(r) : fail('No such task', 1);
   }
-  const list = (sub) => (fs.existsSync(path.join(ctx.dir, sub)) ? fs.readdirSync(path.join(ctx.dir, sub)).filter((f) => f.endsWith('.json')).sort().slice(0, 50) : []);
+  const list = (sub) => (fs.existsSync(path.join(ctx.dir, sub)) ? fs.readdirSync(path.join(ctx.dir, sub)).filter((f) => f.endsWith('.json')).sort() : []);
   emit({
     ok: true,
-    tasks: list('tasks').map((f) => readJson(path.join(ctx.dir, 'tasks', f))).map((r) => ({ id: r.id, status: r.status, provider: r.provider, model: r.model, taskId: r.taskId ?? null })),
+    tasks: list('tasks').slice(0, 50).map((f) => readJson(path.join(ctx.dir, 'tasks', f))).map((r) => ({ id: r.id, status: r.status, provider: r.provider, model: r.model, taskId: r.taskId ?? null })),
     unavailable: list('quota').map((f) => readJson(path.join(ctx.dir, 'quota', f))).filter(quotaActive).map((q) => ({ provider: q.provider, model: q.model, since: q.at, resetAt: q.resetAt ?? null })),
   });
 }
